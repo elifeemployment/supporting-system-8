@@ -37,6 +37,25 @@ async function assertActiveStaff(supabase: JobsClient, userId: string) {
 function adminJobsClient(client: BaseClient): JobsClient {
   return client as unknown as SupabaseClient<JobsDatabase>;
 }
+const { data: updated, error } = await db
+  .from("job_applications")
+  .update({
+    work_status: data.workStatus,
+    remarks: data.remarks?.trim() || null,
+    status_updated_at: new Date().toISOString(),
+  })
+  .eq("job_id", data.jobId)
+  .eq("staff_id", context.userId)
+  .select("id");
+
+if (error) {
+  throw new Error(`Failed to update job status: ${error.message}`);
+}
+
+if (!updated || updated.length === 0) {
+  throw new Error("Could not find your claimed record for this job. Please refresh and try again.");
+}
+
 
 export type AdminJob = {
   id: string;
