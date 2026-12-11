@@ -45,6 +45,7 @@ import {
   FileText,
   IndianRupee,
   Award,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -88,44 +89,79 @@ const WORK_STATUS_CONFIG: Record<
   },
 };
 
-function ClaimedJobCard({ job }: { job: StaffJob }) {
+function ClaimedJobCard({
+  job,
+  onCompleted,
+}: {
+  job: StaffJob;
+  onCompleted?: () => void;
+}) {
   const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
   const [workStatus, setWorkStatus] = useState<StaffWorkStatus>(
     job.work_status ?? "assigned",
   );
   const [remarks, setRemarks] = useState(job.remarks ?? "");
+  const [completionRemarks, setCompletionRemarks] = useState(job.remarks ?? "");
 
-  const updateMutation = useMutation({
-    mutationFn: () =>
+  const updateStatusMutation = useMutation({
+    mutationFn: (newStatus?: StaffWorkStatus) =>
       updateStaffJobStatus({
         data: {
           jobId: job.id,
-          workStatus,
+          workStatus: newStatus ?? workStatus,
           remarks,
         },
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["staff-jobs"] });
       toast.success("Job status & remarks updated");
-      setDialogOpen(false);
+      setStatusDialogOpen(false);
     },
     onError: (err: any) => {
       toast.error(err.message || "Failed to update work status");
     },
   });
 
+  const markCompletedMutation = useMutation({
+    mutationFn: () =>
+      updateStaffJobStatus({
+        data: {
+          jobId: job.id,
+          workStatus: "completed",
+          remarks: completionRemarks,
+        },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["staff-jobs"] });
+      toast.success("Job marked as completed!");
+      setCompleteDialogOpen(false);
+      onCompleted?.();
+    },
+    onError: (err: any) => {
+      toast.error(err.message || "Failed to mark job as completed");
+    },
+  });
+
   const currentStatus = job.work_status ?? "assigned";
   const statusInfo = WORK_STATUS_CONFIG[currentStatus] ?? WORK_STATUS_CONFIG.assigned;
+  const isCompleted = currentStatus === "completed";
 
   return (
-    <Card className="border-primary/40 bg-card shadow-sm">
+    <Card className={`bg-card shadow-sm ${isCompleted ? "border-emerald-300/60 dark:border-emerald-800/60" : "border-primary/40"}`}>
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-base">{job.title}</CardTitle>
-          <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
-            <CheckCircle2 className="h-3 w-3" /> Claimed
-          </Badge>
+          {isCompleted ? (
+            <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+              <Check className="h-3 w-3" /> Completed
+            </Badge>
+          ) : (
+            <Badge className="gap-1 bg-blue-600 text-white hover:bg-blue-600">
+              <CheckCircle2 className="h-3 w-3" /> Claimed
+            </Badge>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {job.category_names.map((cat) => (
@@ -193,78 +229,188 @@ function ClaimedJobCard({ job }: { job: StaffJob }) {
           </div>
         )}
 
-        {/* Update Status & Remarks Dialog */}
-        <div className="pt-2">
-         <Dialog
-  open={dialogOpen}
-  onOpenChange={(open) => {
-    setDialogOpen(open);
-    if (open) {
-      setWorkStatus(job.work_status ?? "assigned");
-      setRemarks(job.remarks ?? "");
-    }
-  }}
->
+        {/* Actions for Active Claims */}
+        {!isCompleted ? (
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            {/* Mark as Completed Button & Dialog */}
+            <Dialog
+              open={completeDialogOpen}
+              onOpenChange={(open) => {
+                setCompleteDialogOpen(open);
+                if (open) setCompletionRemarks(job.remarks ?? "");
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700">
+                  <Check className="h-3.5 w-3.5" /> Mark Completed
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Mark Job as Completed</DialogTitle>
+                  <DialogDescription>
+                    Confirm that you have completed all tasks for <strong>{job.title}</strong>.
+                  </DialogDescription>
+                </DialogHeader>
 
-            <DialogTrigger asChild>
-              <Button variant="outline" size="sm" className="w-full">
-                Update Status &amp; Remarks
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Update Work Status</DialogTitle>
-                <DialogDescription>{job.title}</DialogDescription>
-              </DialogHeader>
+                <div className="space-y-3 py-2 text-sm">
+                  <div>
+                    <label className="font-medium text-xs text-muted-foreground">
+                      Completion Notes / Summary (Optional)
+                    </label>
+                    <Textarea
+                      className="mt-1"
+                      rows={4}
+                      placeholder="e.g. Work finished on time, handoff completed with client..."
+                      value={completionRemarks}
+                      onChange={(e) => setCompletionRemarks(e.target.value)}
+                    />
+                  </div>
+                </div>
 
-              <div className="space-y-4 py-2 text-sm">
-                <div>
-                  <label className="font-medium">Current Status</label>
-                  <Select
-                    value={workStatus}
-                    onValueChange={(val) => setWorkStatus(val as StaffWorkStatus)}
+                <DialogFooter className="gap-2 sm:gap-0">
+                  <Button variant="outline" onClick={() => setCompleteDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                    onClick={() => markCompletedMutation.mutate()}
+                    disabled={markCompletedMutation.isPending}
                   >
-                    <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="Select work status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="assigned">🔵 Assigned (Not Started)</SelectItem>
-                      <SelectItem value="in_progress">🟡 In Progress</SelectItem>
-                      <SelectItem value="completed">🟢 Completed</SelectItem>
-                      <SelectItem value="unable_to_complete">🔴 Unable to Complete</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    {markCompletedMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Confirm Completed"
+                    )}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            {/* Update Status & Remarks Dialog */}
+            <Dialog
+              open={statusDialogOpen}
+              onOpenChange={(open) => {
+                setStatusDialogOpen(open);
+                if (open) {
+                  setWorkStatus(job.work_status ?? "assigned");
+                  setRemarks(job.remarks ?? "");
+                }
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Update Status
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Update Work Status</DialogTitle>
+                  <DialogDescription>{job.title}</DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 py-2 text-sm">
+                  <div>
+                    <label className="font-medium">Current Status</label>
+                    <Select
+                      value={workStatus}
+                      onValueChange={(val) => setWorkStatus(val as StaffWorkStatus)}
+                    >
+                      <SelectTrigger className="mt-1">
+                        <SelectValue placeholder="Select work status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="assigned">🔵 Assigned (Not Started)</SelectItem>
+                        <SelectItem value="in_progress">🟡 In Progress</SelectItem>
+                        <SelectItem value="completed">🟢 Completed</SelectItem>
+                        <SelectItem value="unable_to_complete">🔴 Unable to Complete</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label className="font-medium">Progress Notes / Remarks</label>
+                    <Textarea
+                      className="mt-1"
+                      rows={4}
+                      placeholder="Enter your field notes or remarks..."
+                      value={remarks}
+                      onChange={(e) => setRemarks(e.target.value)}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Visible to administrators in the job applicant report.
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="font-medium">Progress Notes / Remarks</label>
-                  <Textarea
-                    className="mt-1"
-                    rows={4}
-                    placeholder="Enter your field notes, completion status, or remarks..."
-                    value={remarks}
-                    onChange={(e) => setRemarks(e.target.value)}
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Visible to administrators in the job applicant report.
-                  </p>
-                </div>
-              </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => updateStatusMutation.mutate()}
+                    disabled={updateStatusMutation.isPending}
+                  >
+                    {updateStatusMutation.isPending ? "Saving..." : "Save Updates"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        ) : (
+          /* For completed jobs, allow editing remarks if needed */
+          <div className="pt-2">
+            <Dialog
+              open={statusDialogOpen}
+              onOpenChange={(open) => {
+                setStatusDialogOpen(open);
+                if (open) {
+                  setWorkStatus(job.work_status ?? "completed");
+                  setRemarks(job.remarks ?? "");
+                }
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="w-full">
+                  Edit Completion Notes
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Edit Completion Notes</DialogTitle>
+                  <DialogDescription>{job.title}</DialogDescription>
+                </DialogHeader>
 
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  onClick={() => updateMutation.mutate()}
-                  disabled={updateMutation.isPending}
-                >
-                  {updateMutation.isPending ? "Saving..." : "Save Updates"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
+                <div className="space-y-4 py-2 text-sm">
+                  <div>
+                    <label className="font-medium">Notes &amp; Remarks</label>
+                    <Textarea
+                      className="mt-1"
+                      rows={4}
+                      value={remarks}
+                      onChange={(e) => setRemarks(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => updateStatusMutation.mutate()}
+                    disabled={updateStatusMutation.isPending}
+                  >
+                    {updateStatusMutation.isPending ? "Saving..." : "Save Notes"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -273,7 +419,7 @@ function ClaimedJobCard({ job }: { job: StaffJob }) {
 function StaffDashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"available" | "claimed">("available");
+  const [activeTab, setActiveTab] = useState<"available" | "claimed" | "completed">("available");
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   // Authenticate staff session
@@ -364,7 +510,8 @@ function StaffDashboardPage() {
   }
 
   const availableJobs = jobs.filter((j) => !j.is_claimed && j.status === "open");
-  const claimedJobs = jobs.filter((j) => j.is_claimed);
+  const activeClaimedJobs = jobs.filter((j) => j.is_claimed && j.work_status !== "completed");
+  const completedJobs = jobs.filter((j) => j.is_claimed && j.work_status === "completed");
 
   return (
     <div className="min-h-screen bg-background">
@@ -429,16 +576,20 @@ function StaffDashboardPage() {
           </Card>
         </div>
 
-        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "available" | "claimed")}>
-          <TabsList className="grid w-full grid-cols-2 sm:w-80">
+        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "available" | "claimed" | "completed")}>
+          <TabsList className="grid w-full grid-cols-3 sm:w-[480px]">
             <TabsTrigger value="available">
-              Available Jobs ({availableJobs.length})
+              Available ({availableJobs.length})
             </TabsTrigger>
             <TabsTrigger value="claimed">
-              My Claimed Jobs ({claimedJobs.length})
+              Claimed ({activeClaimedJobs.length})
+            </TabsTrigger>
+            <TabsTrigger value="completed">
+              Completed ({completedJobs.length})
             </TabsTrigger>
           </TabsList>
 
+          {/* Available Jobs Tab */}
           <TabsContent value="available" className="space-y-4 pt-4">
             {isLoading ? (
               <div className="flex h-48 items-center justify-center">
@@ -507,15 +658,36 @@ function StaffDashboardPage() {
             )}
           </TabsContent>
 
+          {/* Active Claimed Jobs Tab */}
           <TabsContent value="claimed" className="space-y-4 pt-4">
-            {claimedJobs.length === 0 ? (
+            {activeClaimedJobs.length === 0 ? (
               <div className="rounded-lg border bg-card py-12 text-center text-muted-foreground">
-                <p className="font-medium">You have not claimed any jobs yet.</p>
-                <p className="mt-1 text-xs">Switch to the "Available Jobs" tab to claim a position.</p>
+                <p className="font-medium">You have no active claimed jobs.</p>
+                <p className="mt-1 text-xs">Switch to the "Available" tab to claim a new position, or check "Completed" for past assignments.</p>
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {claimedJobs.map((job) => (
+                {activeClaimedJobs.map((job) => (
+                  <ClaimedJobCard
+                    key={job.id}
+                    job={job}
+                    onCompleted={() => setActiveTab("completed")}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Completed Jobs Tab */}
+          <TabsContent value="completed" className="space-y-4 pt-4">
+            {completedJobs.length === 0 ? (
+              <div className="rounded-lg border bg-card py-12 text-center text-muted-foreground">
+                <p className="font-medium">No completed jobs yet.</p>
+                <p className="mt-1 text-xs">When you mark a claimed job as completed, it will appear here.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {completedJobs.map((job) => (
                   <ClaimedJobCard key={job.id} job={job} />
                 ))}
               </div>
