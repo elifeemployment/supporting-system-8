@@ -245,19 +245,24 @@ export const createJob = createServerFn({ method: "POST" })
     }
 
     const { data: job, error: jobError } = await db
-      .from("jobs")
-      .insert({
-        title: data.title,
-        short_description: data.short_description,
-        start_date: data.start_date,
-        end_date: data.end_date,
-        panchayath_id: data.panchayath_id ?? null,
-        ward_id: data.ward_id ?? null,
-        available_slots: data.available_slots,
-        created_by: context.userId,
-      })
-      .select("id")
-      .single();
+  .from("jobs")
+  .insert({
+    title: data.title,
+    short_description: data.short_description,
+    start_date: data.start_date,
+    end_date: data.end_date,
+    panchayath_id: data.panchayath_id ?? null,
+    ward_id: data.ward_id ?? null,
+    available_slots: data.available_slots,
+    created_by: context.userId,
+    // Save rewards:
+    cash_reward_amount: data.cash_reward_amount ?? null,
+    cash_reward_variable: data.cash_reward_variable,
+    points_reward: data.points_reward,
+  })
+  .select("id")
+  .single();
+
     if (jobError || !job) throw new Error("Could not create this job.");
 
     const { error: detailsError } = await db.from("job_private_details").insert({
