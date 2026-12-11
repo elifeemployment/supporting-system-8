@@ -466,6 +466,50 @@ function StaffPage() {
               </TableBody>
             </Table>
           </div>
+
+          <div className="flex items-center justify-end gap-1">
+  {/* Edit button */}
+  <Button
+    variant="ghost"
+    size="icon"
+    title="Edit staff details"
+    onClick={() => setEditingMember(member)}
+  >
+    <Pencil className="size-4" />
+  </Button>
+
+  {/* Reset password button */}
+  <Button
+    variant="ghost"
+    size="icon"
+    title="Reset password"
+    onClick={() => setResetMember(member)}
+  >
+    <KeyRound className="size-4" />
+  </Button>
+
+  {/* Activate / Deactivate button */}
+  <Button
+    variant="ghost"
+    size="icon"
+    title={member.is_active ? "Deactivate" : "Activate"}
+    onClick={() => void toggleStatus(member)}
+  >
+    {member.is_active ? <UserRoundX className="size-4" /> : <UserRoundCheck className="size-4" />}
+  </Button>
+
+  {/* Delete button */}
+  <Button
+    variant="ghost"
+    size="icon"
+    className="text-destructive hover:text-destructive"
+    title="Delete staff"
+    onClick={() => setDeletingMember(member)}
+  >
+    <Trash2 className="size-4" />
+  </Button>
+</div>
+
           <div className="space-y-3 md:hidden">
             {filteredStaff.map((member) => (
               <Card key={member.user_id} className="rounded-md p-4 shadow-none">
