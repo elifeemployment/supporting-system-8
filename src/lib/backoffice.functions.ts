@@ -48,6 +48,49 @@ async function assertStaffManager(supabase: UserSupabase, userId: string) {
     throw new Error("You do not have permission to manage staff.");
   }
 }
+export const resetStaffPasswordWithDob = createServerFn({ method: "POST" })
+  .inputValidator((input) => staffPasswordResetSchema.parse(input))
+  .handler(async ({ data }) => {
+    const invalidVerification = new Error("Mobile number or date of birth is incorrect.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 1. Verify profile with matching mobile, date of birth, and active status
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("user_id, is_active, date_of_birth")
+      .eq("mobile_number", data.mobile_number)
+      .eq("date_of_birth", data.date_of_birth)
+      .maybeSingle();
+
+    if (profileError || !profile?.is_active) {
+      throw invalidVerification;
+    }
+
+    // 2. Ensure user has staff role
+    const { data: roleData, error: roleError } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", profile.user_id)
+      .eq("role", "staff")
+      .maybeSingle();
+
+    if (roleError || !roleData) {
+      throw new Error("This account is not registered as active staff.");
+    }
+
+    // 3. Update the password in Supabase Auth
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
+      profile.user_id,
+      { password: data.new_password }
+    );
+
+    if (updateError) {
+      throw new Error("Could not reset password. Please try again.");
+    }
+
+    return { ok: true };
+  });
+
 
 export const getFirstAdminSetupStatus = createServerFn({ method: "GET" }).handler(async () => {
   try {
