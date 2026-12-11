@@ -75,6 +75,16 @@ export const Route = createFileRoute("/admin/staff")({
   component: StaffPage,
 });
 
+const editStaff = useServerFn(updateStaffMember);
+const resetStaffPw = useServerFn(adminResetStaffPassword);
+const deleteStaff = useServerFn(deleteStaffMember);
+
+const [editingMember, setEditingMember] = useState<any>(null);
+const [resetMember, setResetMember] = useState<any>(null);
+const [deletingMember, setDeletingMember] = useState<any>(null);
+
+
+
 function StaffPage() {
   const { access } = AdminRoute.useRouteContext();
   const canManageStaff = canAccessModule(access.role, access.permissions, "staff:manage");
