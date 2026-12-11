@@ -21,7 +21,12 @@ export const jobCreateSchema = z
     panchayath_id: z.string().uuid().nullable().optional(),
     ward_id: z.string().uuid().nullable().optional(),
     available_slots: z.coerce.number().int().min(1, "Provide at least one staff slot."),
+    // Add reward fields here:
+    cash_reward_amount: z.coerce.number().min(0).nullable().optional(),
+    cash_reward_variable: z.boolean().default(false),
+    points_reward: z.coerce.number().int().min(0).default(0),
   })
+
   .refine((value) => new Set(value.category_ids).size === value.category_ids.length, {
     path: ["category_ids"],
     message: "Remove duplicate categories.",
