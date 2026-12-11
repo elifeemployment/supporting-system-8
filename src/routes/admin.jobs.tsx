@@ -282,6 +282,37 @@ function JobCompletionAction({
   </div>
 </div>
 
+{applicant.reward_approved_at ? (
+  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+    Credited: {applicant.approved_cash_amount ? `₹${applicant.approved_cash_amount}` : ""}
+    {applicant.approved_cash_amount && applicant.approved_points_amount ? " & " : ""}
+    {applicant.approved_points_amount ? `${applicant.approved_points_amount} Pts` : ""}
+  </Badge>
+) : applicant.work_status === 'completed' ? (
+  <div className="space-y-2">
+    {selectedJob.cash_reward_variable && (
+      <div>
+        <label className="text-xs font-medium">Approved Payout Amount (₹):</label>
+        <Input
+          type="number"
+          min="1"
+          placeholder="Enter approved payout based on monitoring"
+          value={evalCashPayout}
+          onChange={(e) => setEvalCashPayout(e.target.value)}
+        />
+      </div>
+    )}
+    <Button
+      size="sm"
+      onClick={() => handleApproveReward(applicant.id)}
+      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+    >
+      Verify & Credit Wallet
+    </Button>
+  </div>
+) : (
+  <span className="text-xs text-muted-foreground">Work not yet completed</span>
+)}
 
 
 // Around line 205 in JobRow:
