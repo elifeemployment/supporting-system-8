@@ -1,7 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listStaffJobs, claimJob, updateStaffJobStatus, type StaffJob } from "@/lib/jobs.functions";
+import {
+  listStaffJobs,
+  claimJob,
+  updateStaffJobStatus,
+  getStaffWallet,
+  type StaffJob,
+} from "@/lib/jobs.functions";
 import type { StaffWorkStatus } from "@/lib/jobs.types";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +43,8 @@ import {
   RotateCw,
   Clock3,
   FileText,
+  IndianRupee,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -143,39 +151,6 @@ function ClaimedJobCard({ job }: { job: StaffJob }) {
           </span>
         </div>
 
-<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-  {/* Cash Wallet */}
-  <Card className="border-border/80 shadow-sm bg-gradient-to-br from-card to-muted/20">
-    <CardHeader className="pb-2">
-      <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Cash Wallet
-      </CardDescription>
-      <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
-        ₹{wallet?.cash_balance?.toLocaleString("en-IN", { minimumFractionDigits: 2 }) ?? "0.00"}
-      </CardTitle>
-    </CardHeader>
-    <CardContent>
-      <p className="text-xs text-muted-foreground">Direct earnings credited upon admin task approval.</p>
-    </CardContent>
-  </Card>
-
-  {/* Point Wallet */}
-  <Card className="border-border/80 shadow-sm bg-gradient-to-br from-card to-muted/20">
-    <CardHeader className="pb-2">
-      <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        <Award className="h-3.5 w-3.5 text-amber-500" /> Point Wallet
-      </CardDescription>
-      <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
-        {wallet?.point_balance ?? 0} <span className="text-sm font-normal text-muted-foreground">Points</span>
-      </CardTitle>
-    </CardHeader>
-    <CardContent>
-      <p className="text-xs text-muted-foreground">Accumulated performance & activity points.</p>
-    </CardContent>
-  </Card>
-</div>
-
-        
         {/* Remarks display if present */}
         {job.remarks && (
           <div className="rounded-md border border-muted bg-muted/30 p-2.5">
@@ -342,6 +317,13 @@ function StaffDashboardPage() {
     staleTime: 10_000,
   });
 
+  const { data: wallet } = useQuery({
+    queryKey: ["staff-wallet"],
+    queryFn: () => getStaffWallet(),
+    enabled: !checkingAuth,
+    staleTime: 30_000,
+  });
+
   const claimMutation = useMutation({
     mutationFn: (jobId: string) => claimJob({ data: { job_id: jobId } }),
     onSuccess: (res: any) => {
@@ -417,6 +399,36 @@ function StaffDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Card className="border-border/80 bg-gradient-to-br from-card to-muted/20 shadow-sm">
+            <CardHeader className="pb-2">
+              <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Cash Wallet
+              </CardDescription>
+              <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
+                ₹{wallet?.cash_balance?.toLocaleString("en-IN", { minimumFractionDigits: 2 }) ?? "0.00"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-muted-foreground">Direct earnings credited upon admin task approval.</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/80 bg-gradient-to-br from-card to-muted/20 shadow-sm">
+            <CardHeader className="pb-2">
+              <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <Award className="h-3.5 w-3.5 text-amber-500" /> Point Wallet
+              </CardDescription>
+              <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
+                {wallet?.point_balance ?? 0} <span className="text-sm font-normal text-muted-foreground">Points</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-muted-foreground">Accumulated performance &amp; activity points.</p>
+            </CardContent>
+          </Card>
+        </div>
+
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "available" | "claimed")}>
           <TabsList className="grid w-full grid-cols-2 sm:w-80">
             <TabsTrigger value="available">

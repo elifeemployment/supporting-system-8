@@ -812,7 +812,7 @@ function AdminJobsPage() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-muted-foreground">Finished early</p>
-              <p className="mt-2 text-2xl font-semibold">{performance.earlyCount}</p>
+              <p className="mt-2 text-2xl font-semibold">{performance.earlyCompletedJobs}</p>
             </div>
             <CheckCircle2 className="size-5 text-emerald-600" aria-hidden="true" />
           </div>

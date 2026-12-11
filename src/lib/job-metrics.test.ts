@@ -68,6 +68,8 @@ describe("job performance metrics", () => {
 
     expect(summary.earlyCompletionRate).toBe(0.5);
     expect(summary.earlyCompletedJobs).toBe(1);
+    expect(summary.onTimeCount).toBe(1);
+    expect(summary.riskCount).toBe(0);
     expect(summary.completedJobs).toBe(2);
     expect(summary.slotFillRate).toBe(0.6);
     expect(summary.filledSlots).toBe(3);
@@ -76,10 +78,13 @@ describe("job performance metrics", () => {
 
   it("flags open or locked jobs past their end date", () => {
     const overdue = makeJob({ end_date: "2026-12-10", status: "locked" });
+    const late = makeJob({ status: "completed", completed_at: "2026-12-12T08:10:00.000Z" });
 
     expect(getScheduleHealth(overdue, new Date("2026-12-12T12:00:00.000Z")).label).toBe(
       "Overdue by 2 days",
     );
-    expect(getJobPerformanceSummary([overdue], new Date("2026-12-12T12:00:00.000Z")).overdueJobs).toBe(1);
+    const summary = getJobPerformanceSummary([overdue, late], new Date("2026-12-12T12:00:00.000Z"));
+    expect(summary.overdueJobs).toBe(1);
+    expect(summary.riskCount).toBe(2);
   });
 });

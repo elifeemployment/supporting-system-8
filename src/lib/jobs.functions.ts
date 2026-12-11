@@ -226,7 +226,9 @@ export const approveStaffReward = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.rpc("approve_job_reward", {
       _job_application_id: data.application_id,
       _approver_id: context.userId,
-      _approved_cash_amount: data.approved_cash_amount ?? null,
+      ...(data.approved_cash_amount != null
+        ? { _approved_cash_amount: data.approved_cash_amount }
+        : {}),
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -499,7 +501,7 @@ export const listStaffJobs = createServerFn({ method: "GET" })
             }
           : null,
         is_claimed: !!app,
-        application_id: app?.id,
+        ...(app ? { application_id: app.id } : {}),
         work_status: (app?.work_status as any) ?? "assigned",
         remarks: app?.remarks ?? null,
         status_updated_at: app?.status_updated_at ?? null,

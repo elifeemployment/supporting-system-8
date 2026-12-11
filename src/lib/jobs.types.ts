@@ -24,6 +24,9 @@ type JobRow = {
   current_applied_count: number;
   status: JobStatus;
   created_by: string | null;
+  cash_reward_amount: number | null;
+  cash_reward_variable: boolean;
+  points_reward: number;
   created_at: string;
   completed_at: string | null;
   updated_at: string;
@@ -50,6 +53,10 @@ type JobApplicationRow = {
   job_id: string;
   staff_id: string;
   status: JobApplicationStatus;
+  approved_cash_amount: number | null;
+  approved_points_amount: number;
+  reward_approved_at: string | null;
+  reward_approved_by: string | null;
   created_at: string;
   updated_at: string;
   work_status: string;
@@ -93,11 +100,22 @@ export type JobsDatabase = Omit<Database, "public"> & {
         JobRow,
         Omit<
           JobRow,
-          "id" | "current_applied_count" | "created_at" | "completed_at" | "updated_at" | "status"
+          | "id"
+          | "current_applied_count"
+          | "created_at"
+          | "completed_at"
+          | "updated_at"
+          | "status"
+          | "cash_reward_amount"
+          | "cash_reward_variable"
+          | "points_reward"
         > & {
           id?: string;
           current_applied_count?: number;
           status?: JobStatus;
+          cash_reward_amount?: number | null;
+          cash_reward_variable?: boolean;
+          points_reward?: number;
           created_at?: string;
           updated_at?: string;
         },
@@ -123,7 +141,16 @@ export type JobsDatabase = Omit<Database, "public"> & {
         JobApplicationRow,
         Omit<
           JobApplicationRow,
-          "id" | "created_at" | "updated_at" | "work_status" | "remarks" | "status_updated_at"
+          | "id"
+          | "created_at"
+          | "updated_at"
+          | "work_status"
+          | "remarks"
+          | "status_updated_at"
+          | "approved_cash_amount"
+          | "approved_points_amount"
+          | "reward_approved_at"
+          | "reward_approved_by"
         > & {
           id?: string;
           created_at?: string;
@@ -131,6 +158,10 @@ export type JobsDatabase = Omit<Database, "public"> & {
           work_status?: string;
           remarks?: string | null;
           status_updated_at?: string | null;
+          approved_cash_amount?: number | null;
+          approved_points_amount?: number;
+          reward_approved_at?: string | null;
+          reward_approved_by?: string | null;
         },
         Partial<JobApplicationRow>
       >;

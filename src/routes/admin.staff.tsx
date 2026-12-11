@@ -9,7 +9,6 @@ import {
   Plus,
   Search,
   Trash2,
-  UserRound,
   UserRoundCheck,
   UserRoundX,
 } from "lucide-react";
@@ -458,7 +457,7 @@ function StaffPage() {
       <AdminPageHeader
         title="Staff Directory"
         description="Search, filter, and assign field staff across panchayaths."
-        actions={
+        action={
           canManageStaff && (
             <Button
               onClick={() => {
@@ -531,7 +530,6 @@ function StaffPage() {
 
         {filteredStaff.length === 0 ? (
           <EmptyState
-            icon={UserRound}
             title="No staff members found"
             description="Try adjusting your search or filters, or add a new staff member."
           />

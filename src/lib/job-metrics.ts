@@ -21,6 +21,8 @@ export type JobPerformanceSummary = {
   averageClaimDurationMs: number | null;
   earlyCompletionRate: number | null;
   earlyCompletedJobs: number;
+  onTimeCount: number;
+  riskCount: number;
   completedJobs: number;
   filledSlots: number;
   totalSlots: number;
@@ -132,6 +134,16 @@ export function getJobPerformanceSummary(
     const deadlineDay = dateToDay(job.end_date);
     return completedDay !== null && deadlineDay !== null && completedDay < deadlineDay;
   }).length;
+  const onTimeCount = completed.filter((job) => {
+    const completedDay = timestampToDay(job.completed_at);
+    const deadlineDay = dateToDay(job.end_date);
+    return completedDay !== null && deadlineDay !== null && completedDay === deadlineDay;
+  }).length;
+  const lateCompletedJobs = completed.filter((job) => {
+    const completedDay = timestampToDay(job.completed_at);
+    const deadlineDay = dateToDay(job.end_date);
+    return completedDay !== null && deadlineDay !== null && completedDay > deadlineDay;
+  }).length;
   const totalSlots = jobs.reduce((total, job) => total + Math.max(0, job.available_slots), 0);
   const filledSlots = jobs.reduce(
     (total, job) =>
@@ -156,6 +168,8 @@ export function getJobPerformanceSummary(
         : null,
     earlyCompletionRate: completed.length > 0 ? earlyCompletedJobs / completed.length : null,
     earlyCompletedJobs,
+    onTimeCount,
+    riskCount: lateCompletedJobs + overdueJobs,
     completedJobs: completed.length,
     filledSlots,
     totalSlots,
