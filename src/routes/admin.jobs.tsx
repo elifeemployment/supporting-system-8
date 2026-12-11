@@ -50,7 +50,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { categoriesQueryOptions, locationsQueryOptions } from "@/lib/admin-data";
 import { adminJobsQueryOptions } from "@/lib/admin-queries";
-import { createJob, updateJobStatus } from "@/lib/jobs.functions";
+import { approveStaffReward, createJob, updateJobStatus } from "@/lib/jobs.functions";
 import {
   formatDuration,
   formatTimestampUtc,
@@ -136,10 +136,9 @@ function ScheduleBadge({ job }: { job: AdminJob }) {
 }
 
 function RewardBadges({ job }: { job: AdminJob }) {
-  const rawJob = job as Record<string, unknown>;
-  const hasCash = rawJob["cash_reward_amount"] !== null && rawJob["cash_reward_amount"] !== undefined;
-  const isVariable = Boolean(rawJob["cash_reward_variable"]);
-  const points = typeof rawJob["points_reward"] === "number" ? rawJob["points_reward"] : 0;
+  const hasCash = job.cash_reward_amount !== null && job.cash_reward_amount !== undefined;
+  const isVariable = Boolean(job.cash_reward_variable);
+  const points = job.points_reward ?? 0;
 
   if (!hasCash && !isVariable && !points) {
     return <span className="text-xs text-muted-foreground">—</span>;
@@ -149,7 +148,7 @@ function RewardBadges({ job }: { job: AdminJob }) {
     <div className="flex flex-wrap gap-1">
       {hasCash && (
         <Badge variant="outline" className="border-emerald-600/30 text-emerald-700 bg-emerald-50 text-[11px]">
-          ₹{String(rawJob["cash_reward_amount"])}
+          ₹{job.cash_reward_amount}
         </Badge>
       )}
       {isVariable && (
@@ -311,14 +310,32 @@ function JobDetailDialog({
   busy,
   onStatusChange,
   onComplete,
+  onApproveReward,
 }: {
   job: AdminJob | null;
   onClose: () => void;
   busy: boolean;
   onStatusChange: (jobId: string, status: JobStatus) => void;
   onComplete: (jobId: string) => void;
+  onApproveReward: (applicationId: string, cashAmount?: number | null) => Promise<void>;
 }) {
   const claimDurationMs = job ? getFirstClaimDurationMs(job) : null;
+  const [evalAmounts, setEvalAmounts] = useState<Record<string, string>>({});
+  const [approvingId, setApprovingId] = useState<string>("");
+
+  async function handleApprove(applicationId: string) {
+    if (!job) return;
+    setApprovingId(applicationId);
+    try {
+      const cashVal = job.cash_reward_variable
+        ? Number(evalAmounts[applicationId])
+        : null;
+      await onApproveReward(applicationId, cashVal);
+    } finally {
+      setApprovingId("");
+    }
+  }
+
   return (
     <Dialog
       open={Boolean(job)}
@@ -421,9 +438,11 @@ function JobDetailDialog({
                   {job.applicants.map((app) => {
                     const statusConfig =
                       STAFF_WORK_STATUS_CONFIG[app.work_status] ?? { label: app.work_status, variant: "secondary" };
+                    const isCompleted = app.work_status === "completed";
+                    const isApproved = Boolean(app.reward_approved_at);
 
                     return (
-                      <div key={app.staff_id} className="rounded-lg border p-3 text-xs space-y-2 bg-card">
+                      <div key={app.staff_id} className="rounded-lg border p-3 text-xs space-y-2.5 bg-card">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <p className="font-semibold text-foreground text-sm">{app.full_name}</p>
@@ -447,6 +466,75 @@ function JobDetailDialog({
                               <p className="mt-1 text-[10px] text-muted-foreground">
                                 Updated: {new Date(app.status_updated_at).toLocaleString()}
                               </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Reward Approval & Crediting Workflow */}
+                        {isCompleted && (
+                          <div className="pt-2 border-t border-border/50">
+                            {isApproved ? (
+                              <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 p-2 text-xs text-emerald-700">
+                                <CheckCircle2 className="size-4 shrink-0" />
+                                <span>
+                                  Reward approved &amp; credited to wallet:{" "}
+                                  <strong>
+                                    {app.approved_cash_amount !== null ? `₹${app.approved_cash_amount}` : ""}
+                                    {app.approved_cash_amount !== null && app.approved_points_amount ? " + " : ""}
+                                    {app.approved_points_amount ? `${app.approved_points_amount} Pts` : ""}
+                                  </strong>
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-semibold text-xs text-foreground">
+                                    Verify &amp; Credit Reward
+                                  </span>
+                                  <span className="text-[11px] text-muted-foreground">Work Completed</span>
+                                </div>
+
+                                {job.cash_reward_variable && (
+                                  <div className="space-y-1">
+                                    <label className="text-[11px] font-medium text-foreground">
+                                      Evaluated Cash Payout (₹)
+                                    </label>
+                                    <Input
+                                      type="number"
+                                      min="1"
+                                      step="0.01"
+                                      placeholder="e.g. 750.00"
+                                      value={evalAmounts[app.application_id] ?? ""}
+                                      onChange={(e) =>
+                                        setEvalAmounts((prev) => ({
+                                          ...prev,
+                                          [app.application_id]: e.target.value,
+                                        }))
+                                      }
+                                      className="h-8 text-xs bg-background"
+                                    />
+                                    <p className="text-[10px] text-muted-foreground">
+                                      Enter the performance-evaluated payment amount to credit to the staff cash wallet.
+                                    </p>
+                                  </div>
+                                )}
+
+                                <Button
+                                  size="sm"
+                                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs gap-1.5"
+                                  disabled={
+                                    busy ||
+                                    approvingId === app.application_id ||
+                                    (job.cash_reward_variable && !evalAmounts[app.application_id])
+                                  }
+                                  onClick={() => void handleApprove(app.application_id)}
+                                >
+                                  <CheckCircle2 className="size-3.5" />
+                                  {approvingId === app.application_id
+                                    ? "Crediting Wallet…"
+                                    : "Verify & Credit Wallet"}
+                                </Button>
+                              </div>
                             )}
                           </div>
                         )}
@@ -495,6 +583,7 @@ function AdminJobsPage() {
   const queryClient = useQueryClient();
   const saveJob = useServerFn(createJob);
   const changeJobStatus = useServerFn(updateJobStatus);
+  const approveReward = useServerFn(approveStaffReward);
 
   const activeCategories = categories.filter((category) => category.is_active);
   const activePanchayaths = locations.panchayaths.filter((panchayath) => panchayath.is_active);
@@ -644,6 +733,23 @@ function AdminJobsPage() {
       await queryClient.invalidateQueries({ queryKey: adminJobsQueryOptions.queryKey });
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Could not update the job status.");
+    }
+  }
+
+  async function handleApproveReward(applicationId: string, cashAmountVal?: number | null) {
+    setErrorMessage("");
+    try {
+      await approveReward({
+        data: {
+          application_id: applicationId,
+          approved_cash_amount: cashAmountVal ?? null,
+        },
+      });
+      setNotice("Reward successfully approved and credited to staff wallet.");
+      await queryClient.invalidateQueries({ queryKey: adminJobsQueryOptions.queryKey });
+      setSelectedJob(null);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to approve reward.");
     }
   }
 
@@ -807,7 +913,7 @@ function AdminJobsPage() {
                 </div>
               </div>
 
-              {/* Job Compensation & Rewards Section */}
+              {/* Compensation & Rewards Section */}
               <div className="space-y-4 rounded-lg border border-border/70 bg-muted/20 p-4">
                 <div className="font-semibold text-sm">Job Compensation &amp; Rewards</div>
 
@@ -1001,6 +1107,7 @@ function AdminJobsPage() {
         busy={busy}
         onStatusChange={(jobId, nextStatus) => void changeStatus(jobId, nextStatus)}
         onComplete={(jobId) => void changeStatus(jobId, "completed")}
+        onApproveReward={handleApproveReward}
       />
     </>
   );
