@@ -91,6 +91,97 @@ export const resetStaffPasswordWithDob = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+import {
+  staffCreateSchema,
+  staffEditSchema,
+  adminResetStaffPasswordSchema,
+  deleteStaffSchema,
+  // ... other schemas
+} from "./backoffice.schemas";
+
+// 1. Edit Staff Member
+export const updateStaffMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => staffEditSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaffManager(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [{ data: panchayath }, { data: ward }, { data: category }] = await Promise.all([
+      context.supabase.from("panchayaths").select("id").eq("id", data.panchayath_id).eq("is_active", true).maybeSingle(),
+      context.supabase.from("wards").select("id, panchayath_id").eq("id", data.ward_id).eq("is_active", true).maybeSingle(),
+      context.supabase.from("job_categories").select("id").eq("id", data.job_category_id).eq("is_active", true).maybeSingle(),
+    ]);
+
+    if (!panchayath || !ward || ward.panchayath_id !== panchayath.id || !category) {
+      throw new Error("Choose an active panchayath, its ward, and an active job category.");
+    }
+
+    const { error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .update({
+        full_name: data.full_name,
+        date_of_birth: data.date_of_birth,
+      })
+      .eq("user_id", data.user_id);
+    if (profileError) throw new Error("Could not update staff profile.");
+
+    const { error: staffError } = await supabaseAdmin
+      .from("staff_members")
+      .update({
+        panchayath_id: data.panchayath_id,
+        ward_id: data.ward_id,
+        job_category_id: data.job_category_id,
+      })
+      .eq("user_id", data.user_id);
+    if (staffError) throw new Error("Could not update staff assignment.");
+
+    return { ok: true };
+  });
+
+// 2. Admin Reset Password
+export const adminResetStaffPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => adminResetStaffPasswordSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaffManager(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
+      password: data.new_password,
+    });
+    if (error) throw new Error("Could not reset password: " + error.message);
+
+    return { ok: true };
+  });
+
+// 3. Delete Staff Member
+export const deleteStaffMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => deleteStaffSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertStaffManager(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Guard: Prevent deletion if staff has claimed jobs
+    const { count } = await supabaseAdmin
+      .from("job_applications")
+      .select("*", { count: "exact", head: true })
+      .eq("staff_id", data.user_id);
+
+    if (count && count > 0) {
+      throw new Error("Cannot delete a staff member with job applications or claims. Please deactivate them instead.");
+    }
+
+    await supabaseAdmin.from("staff_members").delete().eq("user_id", data.user_id);
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id).eq("role", "staff");
+    await supabaseAdmin.from("profiles").delete().eq("user_id", data.user_id);
+    await supabaseAdmin.auth.admin.deleteUser(data.user_id);
+
+    return { ok: true };
+  });
+
+
 
 export const getFirstAdminSetupStatus = createServerFn({ method: "GET" }).handler(async () => {
   try {
