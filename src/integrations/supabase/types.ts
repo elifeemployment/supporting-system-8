@@ -47,26 +47,35 @@ export type Database = {
           created_at: string
           id: string
           job_id: string
+          remarks: string | null
           staff_id: string
           status: Database["public"]["Enums"]["job_application_status"]
+          status_updated_at: string | null
           updated_at: string
+          work_status: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           job_id: string
+          remarks?: string | null
           staff_id: string
           status?: Database["public"]["Enums"]["job_application_status"]
+          status_updated_at?: string | null
           updated_at?: string
+          work_status?: string
         }
         Update: {
           created_at?: string
           id?: string
           job_id?: string
+          remarks?: string | null
           staff_id?: string
           status?: Database["public"]["Enums"]["job_application_status"]
+          status_updated_at?: string | null
           updated_at?: string
+          work_status?: string
         }
         Relationships: [
           {
