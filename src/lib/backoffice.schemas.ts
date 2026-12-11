@@ -43,16 +43,48 @@ function isCalendarDate(value: string) {
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+// Replace lines 46-56 with:
 export const staffPasswordResetSchema = z
   .object({
-    mobile_number: tenDigitMobileSchema, // ✅ correct variable name
+    mobile_number: tenDigitMobileSchema, // Fixed variable name
     date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Provide date of birth in YYYY-MM-DD format."),
     new_password: z.string().min(8, "New password must be at least 8 characters."),
     confirm_password: z.string().min(8, "Confirm your new password."),
   })
-
+  .refine((data) => data.new_password === data.confirm_password, {
+    message: "New passwords do not match.",
+    path: ["confirm_password"],
+  });
 
 export type StaffPasswordResetInput = z.infer<typeof staffPasswordResetSchema>;
+
+// Add new schemas:
+export const staffEditSchema = z.object({
+  user_id: z.string().uuid(),
+  full_name: z.string().trim().min(2, "Name must be at least 2 characters.").max(120),
+  date_of_birth: z.string().refine(isCalendarDate, "Enter a valid calendar date."),
+  panchayath_id: z.string().uuid("Choose a panchayath."),
+  ward_id: z.string().uuid("Choose a ward."),
+  job_category_id: z.string().uuid("Choose a category."),
+});
+export type StaffEditInput = z.infer<typeof staffEditSchema>;
+
+export const adminResetStaffPasswordSchema = z
+  .object({
+    user_id: z.string().uuid(),
+    new_password: passwordSchema,
+    confirm_password: z.string(),
+  })
+  .refine((data) => data.new_password === data.confirm_password, {
+    message: "Passwords do not match.",
+    path: ["confirm_password"],
+  });
+export type AdminResetStaffPasswordInput = z.infer<typeof adminResetStaffPasswordSchema>;
+
+export const deleteStaffSchema = z.object({
+  user_id: z.string().uuid(),
+});
+export type DeleteStaffInput = z.infer<typeof deleteStaffSchema>;
 
 
 export const adminCreateSchema = z
