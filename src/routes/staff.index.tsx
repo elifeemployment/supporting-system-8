@@ -187,7 +187,17 @@ function ClaimedJobCard({ job }: { job: StaffJob }) {
 
         {/* Update Status & Remarks Dialog */}
         <div className="pt-2">
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+         <Dialog
+  open={dialogOpen}
+  onOpenChange={(open) => {
+    setDialogOpen(open);
+    if (open) {
+      setWorkStatus(job.work_status ?? "assigned");
+      setRemarks(job.remarks ?? "");
+    }
+  }}
+>
+
             <DialogTrigger asChild>
               <Button variant="outline" size="sm" className="w-full">
                 Update Status &amp; Remarks
