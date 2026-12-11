@@ -45,15 +45,12 @@ function isCalendarDate(value: string) {
 }
 export const staffPasswordResetSchema = z
   .object({
-    mobile_number: indianMobileSchema,
+    mobile_number: tenDigitMobileSchema, // ✅ correct variable name
     date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Provide date of birth in YYYY-MM-DD format."),
     new_password: z.string().min(8, "New password must be at least 8 characters."),
     confirm_password: z.string().min(8, "Confirm your new password."),
   })
-  .refine((data) => data.new_password === data.confirm_password, {
-    message: "New passwords do not match.",
-    path: ["confirm_password"],
-  });
+
 
 export type StaffPasswordResetInput = z.infer<typeof staffPasswordResetSchema>;
 
