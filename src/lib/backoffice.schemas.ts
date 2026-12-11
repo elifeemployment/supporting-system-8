@@ -43,6 +43,20 @@ function isCalendarDate(value: string) {
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+export const staffPasswordResetSchema = z
+  .object({
+    mobile_number: indianMobileSchema,
+    date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Provide date of birth in YYYY-MM-DD format."),
+    new_password: z.string().min(8, "New password must be at least 8 characters."),
+    confirm_password: z.string().min(8, "Confirm your new password."),
+  })
+  .refine((data) => data.new_password === data.confirm_password, {
+    message: "New passwords do not match.",
+    path: ["confirm_password"],
+  });
+
+export type StaffPasswordResetInput = z.infer<typeof staffPasswordResetSchema>;
+
 
 export const adminCreateSchema = z
   .object({
