@@ -192,6 +192,97 @@ function JobCompletionAction({
     </Button>
   );
 }
+{/* Reward Configuration */}
+<div className="space-y-4 rounded-lg border border-border/60 bg-muted/20 p-4">
+  <div className="font-semibold text-sm">Job Compensation & Rewards</div>
+  
+  {/* Payment (Cash) Options */}
+  <div className="space-y-3">
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id="enable_cash"
+        checked={formState.enable_cash}
+        onCheckedChange={(checked) => setFormState(s => ({ ...s, enable_cash: !!checked }))}
+      />
+      <label htmlFor="enable_cash" className="text-sm font-medium cursor-pointer">
+        Enable Cash Payment
+      </label>
+    </div>
+
+    {formState.enable_cash && (
+      <div className="pl-6 space-y-3">
+        <div className="flex items-center gap-4 text-sm">
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="radio"
+              name="cash_type"
+              checked={!formState.cash_reward_variable}
+              onChange={() => setFormState(s => ({ ...s, cash_reward_variable: false }))}
+            />
+            Direct / Fixed Payment
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="radio"
+              name="cash_type"
+              checked={formState.cash_reward_variable}
+              onChange={() => setFormState(s => ({ ...s, cash_reward_variable: true }))}
+            />
+            Continuous Monitoring (Performance Variable)
+          </label>
+        </div>
+
+        {!formState.cash_reward_variable ? (
+          <div>
+            <label className="text-xs text-muted-foreground block mb-1">Fixed Cash Amount (₹)</label>
+            <Input
+              type="number"
+              min="1"
+              step="0.01"
+              placeholder="e.g. 500.00"
+              value={formState.cash_reward_amount}
+              onChange={(e) => setFormState(s => ({ ...s, cash_reward_amount: e.target.value }))}
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
+            Payment amount will be determined and approved by an admin based on evaluated performance when the staff member completes the job.
+          </p>
+        )}
+      </div>
+    )}
+  </div>
+
+  {/* Points Options */}
+  <div className="space-y-3 pt-2 border-t border-border/40">
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id="enable_points"
+        checked={formState.enable_points}
+        onCheckedChange={(checked) => setFormState(s => ({ ...s, enable_points: !!checked }))}
+      />
+      <label htmlFor="enable_points" className="text-sm font-medium cursor-pointer">
+        Enable Reward Points
+      </label>
+    </div>
+
+    {formState.enable_points && (
+      <div className="pl-6">
+        <label className="text-xs text-muted-foreground block mb-1">Points Amount</label>
+        <Input
+          type="number"
+          min="1"
+          step="1"
+          placeholder="e.g. 50"
+          value={formState.points_reward}
+          onChange={(e) => setFormState(s => ({ ...s, points_reward: e.target.value }))}
+        />
+      </div>
+    )}
+  </div>
+</div>
+
+
 
 // Around line 205 in JobRow:
 function JobRow({
