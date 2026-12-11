@@ -52,6 +52,9 @@ type JobApplicationRow = {
   status: JobApplicationStatus;
   created_at: string;
   updated_at: string;
+  work_status: string;
+  remarks: string | null;
+  status_updated_at: string | null;
 };
 
 export type StaffWorkStatus = "assigned" | "in_progress" | "completed" | "unable_to_complete";
@@ -118,10 +121,16 @@ export type JobsDatabase = Omit<Database, "public"> & {
       >;
       job_applications: LocalTable<
         JobApplicationRow,
-        Omit<JobApplicationRow, "id" | "created_at" | "updated_at"> & {
+        Omit<
+          JobApplicationRow,
+          "id" | "created_at" | "updated_at" | "work_status" | "remarks" | "status_updated_at"
+        > & {
           id?: string;
           created_at?: string;
           updated_at?: string;
+          work_status?: string;
+          remarks?: string | null;
+          status_updated_at?: string | null;
         },
         Partial<JobApplicationRow>
       >;

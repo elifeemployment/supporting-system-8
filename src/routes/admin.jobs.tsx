@@ -263,7 +263,6 @@ function JobRow({
             <Eye className="size-4" />
             <span className="sr-only sm:not-sr-only sm:ml-1">View</span>
           </Button>
-          <JobStatusAction job={job} busy={busy} onChange={onChange} />
           <JobCompletionAction job={job} busy={busy} onComplete={onComplete} />
           <JobStatusSelector job={job} busy={busy} onChange={onChange} />
         </div>
