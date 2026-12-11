@@ -143,6 +143,39 @@ function ClaimedJobCard({ job }: { job: StaffJob }) {
           </span>
         </div>
 
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+  {/* Cash Wallet */}
+  <Card className="border-border/80 shadow-sm bg-gradient-to-br from-card to-muted/20">
+    <CardHeader className="pb-2">
+      <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Cash Wallet
+      </CardDescription>
+      <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
+        ₹{wallet?.cash_balance?.toLocaleString("en-IN", { minimumFractionDigits: 2 }) ?? "0.00"}
+      </CardTitle>
+    </CardHeader>
+    <CardContent>
+      <p className="text-xs text-muted-foreground">Direct earnings credited upon admin task approval.</p>
+    </CardContent>
+  </Card>
+
+  {/* Point Wallet */}
+  <Card className="border-border/80 shadow-sm bg-gradient-to-br from-card to-muted/20">
+    <CardHeader className="pb-2">
+      <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <Award className="h-3.5 w-3.5 text-amber-500" /> Point Wallet
+      </CardDescription>
+      <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
+        {wallet?.point_balance ?? 0} <span className="text-sm font-normal text-muted-foreground">Points</span>
+      </CardTitle>
+    </CardHeader>
+    <CardContent>
+      <p className="text-xs text-muted-foreground">Accumulated performance & activity points.</p>
+    </CardContent>
+  </Card>
+</div>
+
+        
         {/* Remarks display if present */}
         {job.remarks && (
           <div className="rounded-md border border-muted bg-muted/30 p-2.5">
