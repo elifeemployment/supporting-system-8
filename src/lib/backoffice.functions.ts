@@ -12,6 +12,7 @@ import {
   staffCreateSchema,
   staffStatusSchema,
   staffEditSchema,
+  staffPasswordResetSchema, // <-- ADD THIS IMPORT
   adminResetStaffPasswordSchema,
   deleteStaffSchema,
   type AdminPermission,
