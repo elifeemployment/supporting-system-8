@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
@@ -53,13 +54,16 @@ export type AdminJob = {
   completed_at: string | null;
   location: string;
   category_names: string[];
+  cash_reward_amount: number | null;
+  cash_reward_variable: boolean;
+  points_reward: number;
   details: {
     job_explanation: string;
     contact_person_name: string;
     contact_phone_number: string;
   } | null;
-  // Line 61-73: Add the missing '};' after applicants
   applicants: {
+    application_id: string;
     staff_id: string;
     full_name: string;
     mobile_number: string | null;
@@ -67,18 +71,23 @@ export type AdminJob = {
     work_status: import("./jobs.types").StaffWorkStatus;
     remarks: string | null;
     status_updated_at: string | null;
+    reward_approved_at: string | null;
+    approved_cash_amount: number | null;
+    approved_points_amount: number | null;
   }[];
 };
 
 export type StaffJob = Omit<AdminJob, "applicants"> & {
-
   is_claimed: boolean;
+  application_id?: string;
   details: AdminJob["details"];
   work_status?: import("./jobs.types").StaffWorkStatus;
   remarks?: string | null;
   status_updated_at?: string | null;
+  reward_approved_at?: string | null;
+  approved_cash_amount?: number | null;
+  approved_points_amount?: number | null;
 };
-
 
 export const listAdminJobs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -104,12 +113,10 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         db.from("job_private_details").select("*").in("job_id", jobIds),
         db.from("job_category_mappings").select("job_id, category_id").in("job_id", jobIds),
         db
-                 
           .from("job_applications")
-          .select("job_id, staff_id, created_at, work_status, remarks, status_updated_at")
+          .select("id, job_id, staff_id, created_at, work_status, remarks, status_updated_at, reward_approved_at, approved_cash_amount, approved_points_amount")
           .in("job_id", jobIds)
           .eq("status", "applied"),
-
         panchayathIds.length
           ? db.from("panchayaths").select("id, name").in("id", panchayathIds)
           : Promise.resolve({ data: [], error: null }),
@@ -133,10 +140,9 @@ export const listAdminJobs = createServerFn({ method: "GET" })
       categoryIds.length
         ? db.from("job_categories").select("id, name").in("id", categoryIds)
         : Promise.resolve({ data: [], error: null }),
-            staffIds.length
+      staffIds.length
         ? db.from("profiles").select("user_id, full_name, mobile_number").in("user_id", staffIds)
         : Promise.resolve({ data: [], error: null }),
-
     ]);
     if (categoriesResult.error || profilesResult.error) {
       throw new Error("Could not load job applicants and categories.");
@@ -146,7 +152,6 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     const categoryNameById = new Map((categoriesResult.data ?? []).map((item) => [item.id, item.name]));
     const panchayathById = new Map((panchayathsResult.data ?? []).map((item) => [item.id, item.name]));
     const wardById = new Map((wardsResult.data ?? []).map((item) => [item.id, item]));
-   
     const profileById = new Map(
       (profilesResult.data ?? []).map((item) => [
         item.user_id,
@@ -180,6 +185,9 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         category_names: (assignmentsResult.data ?? [])
           .filter((assignment) => assignment.job_id === job.id)
           .map((assignment) => categoryNameById.get(assignment.category_id) ?? "Job category"),
+        cash_reward_amount: job.cash_reward_amount,
+        cash_reward_variable: Boolean(job.cash_reward_variable),
+        points_reward: job.points_reward ?? 0,
         details: details
           ? {
               job_explanation: details.job_explanation,
@@ -187,11 +195,12 @@ export const listAdminJobs = createServerFn({ method: "GET" })
               contact_phone_number: details.contact_phone_number,
             }
           : null,
-                applicants: (applicationsResult.data ?? [])
+        applicants: (applicationsResult.data ?? [])
           .filter((application) => application.job_id === job.id)
           .map((application) => {
             const profile = profileById.get(application.staff_id);
             return {
+              application_id: application.id,
               staff_id: application.staff_id,
               full_name: profile?.full_name ?? "Staff member",
               mobile_number: profile?.mobile_number ?? null,
@@ -199,13 +208,14 @@ export const listAdminJobs = createServerFn({ method: "GET" })
               work_status: (application.work_status as any) ?? "assigned",
               remarks: application.remarks ?? null,
               status_updated_at: application.status_updated_at ?? null,
+              reward_approved_at: application.reward_approved_at ?? null,
+              approved_cash_amount: application.approved_cash_amount ?? null,
+              approved_points_amount: application.approved_points_amount ?? null,
             };
           }),
-
       };
     });
   });
-
 
 export const approveStaffReward = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -273,24 +283,22 @@ export const createJob = createServerFn({ method: "POST" })
     }
 
     const { data: job, error: jobError } = await db
-  .from("jobs")
-  .insert({
-    title: data.title,
-    short_description: data.short_description,
-    start_date: data.start_date,
-    end_date: data.end_date,
-    panchayath_id: data.panchayath_id ?? null,
-    ward_id: data.ward_id ?? null,
-    available_slots: data.available_slots,
-    created_by: context.userId,
-    // Save rewards:
-    cash_reward_amount: data.cash_reward_amount ?? null,
-    cash_reward_variable: data.cash_reward_variable,
-    points_reward: data.points_reward,
-  })
-  .select("id")
-  .single();
-
+      .from("jobs")
+      .insert({
+        title: data.title,
+        short_description: data.short_description,
+        start_date: data.start_date,
+        end_date: data.end_date,
+        panchayath_id: data.panchayath_id ?? null,
+        ward_id: data.ward_id ?? null,
+        available_slots: data.available_slots,
+        created_by: context.userId,
+        cash_reward_amount: data.cash_reward_amount ?? null,
+        cash_reward_variable: data.cash_reward_variable,
+        points_reward: data.points_reward,
+      })
+      .select("id")
+      .single();
     if (jobError || !job) throw new Error("Could not create this job.");
 
     const { error: detailsError } = await db.from("job_private_details").insert({
@@ -321,12 +329,11 @@ export const updateJobStatus = createServerFn({ method: "POST" })
       .from("jobs")
       .select("status, available_slots, current_applied_count, completed_at")
       .eq("id", data.job_id)
-      .maybeSingle();
-
-    if (jobError || !job) throw new Error("Job not found.");
+      .single();
+    if (jobError || !job) throw new Error("Could not find this job.");
 
     if (data.status === "open" && job.current_applied_count >= job.available_slots) {
-      throw new Error("A job with all slots filled cannot be set to open.");
+      throw new Error("Cannot open a fully staffed job. Increase available slots first.");
     }
 
     const update: { status: JobStatus; completed_at?: string | null } = {
@@ -344,15 +351,12 @@ export const updateJobStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-import { z } from "zod";
-
 export const updateStaffWorkStatusSchema = z.object({
   jobId: z.string().uuid("Invalid job ID"),
   workStatus: z.enum(["assigned", "in_progress", "completed", "unable_to_complete"]),
   remarks: z.string().max(1000, "Remarks must be 1000 characters or less").optional(),
 });
 
-// Line 319-335: Standardize createServerFn inputValidator & data
 export const updateStaffJobStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => updateStaffWorkStatusSchema.parse(input))
@@ -382,7 +386,6 @@ export const updateStaffJobStatus = createServerFn({ method: "POST" })
     return { success: true };
   });
 
-
 export const listStaffJobs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<StaffJob[]> => {
@@ -391,7 +394,7 @@ export const listStaffJobs = createServerFn({ method: "GET" })
 
     const { data: applications, error: applicationsError } = await db
       .from("job_applications")
-      .select("job_id, work_status, remarks, status_updated_at")
+      .select("id, job_id, work_status, remarks, status_updated_at, reward_approved_at, approved_cash_amount, approved_points_amount")
       .eq("staff_id", context.userId)
       .eq("status", "applied");
 
@@ -408,20 +411,21 @@ export const listStaffJobs = createServerFn({ method: "GET" })
     ]);
 
     if (openJobsResult.error || claimedJobsResult.error) {
-      throw new Error("Could not load available jobs.");
+      throw new Error("Could not load jobs.");
     }
 
-    const jobsById = new Map(
-      [...(openJobsResult.data ?? []), ...(claimedJobsResult.data ?? [])].map((job) => [job.id, job]),
-    );
-    const jobs = [...jobsById.values()];
+    const jobMap = new Map<string, (typeof openJobsResult.data)[number]>();
+    for (const job of openJobsResult.data ?? []) jobMap.set(job.id, job);
+    for (const job of claimedJobsResult.data ?? []) jobMap.set(job.id, job);
+
+    const jobs = [...jobMap.values()];
     if (!jobs.length) return [];
 
     const jobIds = jobs.map((job) => job.id);
+    const wardIds = [...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null))];
     const panchayathIds = [
       ...new Set(jobs.map((job) => job.panchayath_id).filter((id): id is string => id !== null)),
     ];
-    const wardIds = [...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null))];
 
     const [assignmentsResult, detailsResult, panchayathsResult, wardsResult] = await Promise.all([
       db.from("job_category_mappings").select("job_id, category_id").in("job_id", jobIds),
@@ -432,7 +436,7 @@ export const listStaffJobs = createServerFn({ method: "GET" })
         ? db.from("panchayaths").select("id, name").in("id", panchayathIds)
         : Promise.resolve({ data: [], error: null }),
       wardIds.length
-        ? db.from("wards").select("id, ward_number, ward_name").in("id", wardIds)
+        ? db.from("wards").select("id, panchayath_id, ward_number, ward_name").in("id", wardIds)
         : Promise.resolve({ data: [], error: null }),
     ]);
 
@@ -484,6 +488,9 @@ export const listStaffJobs = createServerFn({ method: "GET" })
         category_names: (assignmentsResult.data ?? [])
           .filter((assignment) => assignment.job_id === job.id)
           .map((assignment) => categoryNameById.get(assignment.category_id) ?? "Job category"),
+        cash_reward_amount: job.cash_reward_amount,
+        cash_reward_variable: Boolean(job.cash_reward_variable),
+        points_reward: job.points_reward ?? 0,
         details: details
           ? {
               job_explanation: details.job_explanation,
@@ -491,14 +498,18 @@ export const listStaffJobs = createServerFn({ method: "GET" })
               contact_phone_number: details.contact_phone_number,
             }
           : null,
-        applicants: [],
         is_claimed: !!app,
+        application_id: app?.id,
         work_status: (app?.work_status as any) ?? "assigned",
         remarks: app?.remarks ?? null,
         status_updated_at: app?.status_updated_at ?? null,
+        reward_approved_at: app?.reward_approved_at ?? null,
+        approved_cash_amount: app?.approved_cash_amount ?? null,
+        approved_points_amount: app?.approved_points_amount ?? null,
       };
     });
   });
+
 export const claimJob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => claimJobSchema.parse(input))
@@ -509,4 +520,3 @@ export const claimJob = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not claim this job. Refresh and try again.");
     return { status: result };
   });
-
