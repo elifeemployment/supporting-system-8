@@ -206,6 +206,34 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     });
   });
 
+
+export const approveStaffReward = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { application_id: string; approved_cash_amount?: number | null }) => input)
+  .handler(async ({ data, context }) => {
+    await assertJobAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("approve_job_reward", {
+      _job_application_id: data.application_id,
+      _approver_id: context.userId,
+      _approved_cash_amount: data.approved_cash_amount ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getStaffWallet = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("staff_wallets")
+      .select("cash_balance, point_balance")
+      .eq("staff_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ?? { cash_balance: 0, point_balance: 0 };
+  });
+
 export const createJob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => jobCreateSchema.parse(input))
