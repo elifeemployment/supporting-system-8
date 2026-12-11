@@ -44,10 +44,14 @@ export type Database = {
       }
       job_applications: {
         Row: {
+          approved_cash_amount: number | null
+          approved_points_amount: number
           created_at: string
           id: string
           job_id: string
           remarks: string | null
+          reward_approved_at: string | null
+          reward_approved_by: string | null
           staff_id: string
           status: Database["public"]["Enums"]["job_application_status"]
           status_updated_at: string | null
@@ -56,10 +60,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          approved_cash_amount?: number | null
+          approved_points_amount?: number
           created_at?: string
           id?: string
           job_id: string
           remarks?: string | null
+          reward_approved_at?: string | null
+          reward_approved_by?: string | null
           staff_id: string
           status?: Database["public"]["Enums"]["job_application_status"]
           status_updated_at?: string | null
@@ -67,10 +75,14 @@ export type Database = {
           work_status?: string
         }
         Update: {
+          approved_cash_amount?: number | null
+          approved_points_amount?: number
           created_at?: string
           id?: string
           job_id?: string
           remarks?: string | null
+          reward_approved_at?: string | null
+          reward_approved_by?: string | null
           staff_id?: string
           status?: Database["public"]["Enums"]["job_application_status"]
           status_updated_at?: string | null
@@ -194,6 +206,8 @@ export type Database = {
       jobs: {
         Row: {
           available_slots: number
+          cash_reward_amount: number | null
+          cash_reward_variable: boolean
           completed_at: string | null
           created_at: string
           created_by: string | null
@@ -201,6 +215,7 @@ export type Database = {
           end_date: string
           id: string
           panchayath_id: string | null
+          points_reward: number
           short_description: string
           start_date: string
           status: Database["public"]["Enums"]["job_status"]
@@ -212,6 +227,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           available_slots?: number
+          cash_reward_amount?: number | null
+          cash_reward_variable?: boolean
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -219,6 +236,7 @@ export type Database = {
           end_date: string
           id?: string
           panchayath_id?: string | null
+          points_reward?: number
           short_description: string
           start_date: string
           status?: Database["public"]["Enums"]["job_status"]
@@ -229,6 +247,8 @@ export type Database = {
         }
         Update: {
           available_slots?: number
+          cash_reward_amount?: number | null
+          cash_reward_variable?: boolean
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -236,6 +256,7 @@ export type Database = {
           end_date?: string
           id?: string
           panchayath_id?: string | null
+          points_reward?: number
           short_description?: string
           start_date?: string
           status?: Database["public"]["Enums"]["job_status"]
@@ -385,6 +406,31 @@ export type Database = {
           },
         ]
       }
+      staff_wallets: {
+        Row: {
+          cash_balance: number
+          created_at: string
+          point_balance: number
+          staff_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cash_balance?: number
+          created_at?: string
+          point_balance?: number
+          staff_id: string
+          updated_at?: string
+        }
+        Update: {
+          cash_balance?: number
+          created_at?: string
+          point_balance?: number
+          staff_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -409,6 +455,55 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      wallet_transactions: {
+        Row: {
+          amount: number
+          approved_by: string | null
+          created_at: string
+          id: string
+          job_application_id: string
+          job_id: string
+          staff_id: string
+          wallet_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          approved_by?: string | null
+          created_at?: string
+          id?: string
+          job_application_id: string
+          job_id: string
+          staff_id: string
+          wallet_type: string
+        }
+        Update: {
+          amount?: number
+          approved_by?: string | null
+          created_at?: string
+          id?: string
+          job_application_id?: string
+          job_id?: string
+          staff_id?: string
+          wallet_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_job_application_id_fkey"
+            columns: ["job_application_id"]
+            isOneToOne: false
+            referencedRelation: "job_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_transactions_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wards: {
         Row: {
@@ -493,6 +588,14 @@ export type Database = {
       }
     }
     Functions: {
+      approve_job_reward: {
+        Args: {
+          _approved_cash_amount?: number
+          _approver_id: string
+          _job_application_id: string
+        }
+        Returns: string
+      }
       claim_first_super_admin: { Args: { _user_id: string }; Returns: boolean }
       claim_job: { Args: { _job_id: string }; Returns: string }
       claim_job_slot: { Args: { _job_id: string }; Returns: string }
