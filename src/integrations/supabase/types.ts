@@ -599,6 +599,19 @@ export type Database = {
       claim_first_super_admin: { Args: { _user_id: string }; Returns: boolean }
       claim_job: { Args: { _job_id: string }; Returns: string }
       claim_job_slot: { Args: { _job_id: string }; Returns: string }
+      get_staff_performance: {
+        Args: { _staff_ids: string[] }
+        Returns: {
+          completed_count: number
+          in_progress_count: number
+          recent_jobs: Json
+          staff_id: string
+          total_cash_earned: number
+          total_claimed: number
+          total_points_earned: number
+          unable_to_complete_count: number
+        }[]
+      }
       has_permission: {
         Args: {
           _permission: Database["public"]["Enums"]["admin_permission"]
