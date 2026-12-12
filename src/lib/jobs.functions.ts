@@ -204,29 +204,17 @@ export const listAdminJobs = createServerFn({ method: "GET" })
       ])
     );
 
-    return jobs.map((job) => {
+       return jobs.map((job) => {
       const ward = job.ward_id ? wardById.get(job.ward_id) : undefined;
       const details = detailsByJob.get(job.id);
       const panchayathName = job.panchayath_id
         ? (panchayathById.get(job.panchayath_id) ?? "Panchayath")
         : "All Panchayaths";
-            const creatorProfile = job.created_by ? profileById.get(job.created_by) : null;
-
-      return {
-        id: job.id,
-        title: job.title,
-        short_description: job.short_description,
-        creator: creatorProfile
-          ? {
-              full_name: creatorProfile.full_name,
-              mobile_number: creatorProfile.mobile_number,
-            }
-          : null,
-        // ... rest of the fields unchanged
-
+      const creatorProfile = job.created_by ? profileById.get(job.created_by) : null;
       const wardName = job.ward_id
         ? `Ward ${ward?.ward_number ?? "—"}${ward?.ward_name ? ` · ${ward.ward_name}` : ""}`
         : "All Wards";
+
       return {
         id: job.id,
         title: job.title,
@@ -247,6 +235,12 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         cash_reward_amount: job.cash_reward_amount,
         cash_reward_variable: Boolean(job.cash_reward_variable),
         points_reward: job.points_reward ?? 0,
+        creator: creatorProfile
+          ? {
+              full_name: creatorProfile.full_name,
+              mobile_number: creatorProfile.mobile_number,
+            }
+          : null,
         details: details
           ? {
               job_explanation: details.job_explanation,
@@ -274,7 +268,7 @@ export const listAdminJobs = createServerFn({ method: "GET" })
           }),
       };
     });
-  });
+
 
 export const approveStaffReward = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
