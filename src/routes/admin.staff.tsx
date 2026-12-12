@@ -160,6 +160,9 @@ function StaffPage() {
   const [wardNumbersMap, setWardNumbersMap] = useState<Record<string, number>>({});
   const [filterWards, setFilterWards] = useState<Array<{ id: string; ward_number: number }>>([]);
 
+  const [performanceStaff, setPerformanceStaff] = useState<StaffDirectoryMember | null>(null);
+
+
   useEffect(() => {
     const wardIds = Array.from(new Set(staff.map((s) => s.ward_id).filter(Boolean)));
     if (wardIds.length === 0) return;
