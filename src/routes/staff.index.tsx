@@ -522,6 +522,113 @@ function StaffDashboardPage() {
             </TabsTrigger>
           </TabsList>
 
+                {/* Job Details Modal (opened from Wallet History or Card) */}
+      <Dialog open={!!viewingJob} onOpenChange={(open) => !open && setViewingJob(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs">
+                {viewingJob?.work_status === "completed" ? "Completed Job" : "Claimed Job"}
+              </Badge>
+              {viewingJob?.approved_cash_amount && (
+                <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                  Paid ₹{viewingJob.approved_cash_amount}
+                </Badge>
+              )}
+            </div>
+            <DialogTitle className="text-base font-bold text-foreground mt-1">
+              {viewingJob?.title}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {viewingJob?.short_description}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            {/* Location & Dates */}
+            <div className="rounded-md border bg-muted/30 p-2.5 space-y-1.5 text-muted-foreground">
+              <div className="flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="font-medium text-foreground">{viewingJob?.location}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>
+                  {viewingJob?.start_date ? new Date(viewingJob.start_date).toLocaleDateString() : ""} –{" "}
+                  {viewingJob?.end_date ? new Date(viewingJob.end_date).toLocaleDateString() : ""}
+                </span>
+              </div>
+            </div>
+
+            {/* Confidential Job Explanation & Contact Details */}
+            {viewingJob?.details ? (
+              <div className="rounded-md border border-primary/25 bg-primary/5 p-3 space-y-2">
+                <p className="font-semibold text-primary text-[11px] uppercase tracking-wider">
+                  Confidential Job Details
+                </p>
+                {viewingJob.details.job_explanation && (
+                  <p className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                    {viewingJob.details.job_explanation}
+                  </p>
+                )}
+                <div className="pt-2 border-t border-border/50 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="font-medium text-foreground">{viewingJob.details.contact_person_name}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                    <a
+                      href={`tel:${viewingJob.details.contact_phone_number}`}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {viewingJob.details.contact_phone_number}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-md border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                No contact details available.
+              </div>
+            )}
+
+            {/* Work Notes / Remarks */}
+            {viewingJob?.remarks && (
+              <div className="rounded-md border bg-muted/20 p-2.5 text-xs">
+                <span className="font-medium text-foreground">Completion Notes:</span>
+                <p className="mt-0.5 text-muted-foreground">{viewingJob.remarks}</p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex-row justify-between sm:justify-between gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const targetJob = viewingJob;
+                setViewingJob(null);
+                setWalletModalType(null);
+                if (targetJob) {
+                  setActiveTab(targetJob.work_status === "completed" ? "completed" : "claimed");
+                  setTimeout(() => {
+                    const el = document.getElementById(`job-${targetJob.id}`);
+                    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }, 150);
+                }
+              }}
+            >
+              View in Tab List
+            </Button>
+            <Button size="sm" onClick={() => setViewingJob(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
           {/* TAB 1: AVAILABLE JOBS */}
           <TabsContent value="available" className="mt-4">
             {isLoading ? (
