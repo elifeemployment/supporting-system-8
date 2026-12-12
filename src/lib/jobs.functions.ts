@@ -261,13 +261,15 @@ export const listAdminJobs = createServerFn({ method: "GET" })
               work_status: (application.work_status as any) ?? "assigned",
               remarks: application.remarks ?? null,
               status_updated_at: application.status_updated_at ?? null,
-              reward_approved_at: application.reward_approved_at ?? null,
+                           reward_approved_at: application.reward_approved_at ?? null,
               approved_cash_amount: application.approved_cash_amount ?? null,
               approved_points_amount: application.approved_points_amount ?? null,
-                     }),
+            };
+          }),
       };
     });
   });
+
 
 export const approveStaffReward = createServerFn({ method: "POST" })
 
