@@ -3,7 +3,12 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
+  Award,
+  BarChart3,
   CalendarDays,
+  CheckCircle2,
+  Clock3,
+  IndianRupee,
   KeyRound,
   Pencil,
   Plus,
@@ -68,6 +73,8 @@ import {
   adminResetStaffPassword,
   deleteStaffMember,
 } from "@/lib/backoffice.functions";
+import type { StaffDirectoryMember } from "@/lib/backoffice.functions";
+import type { StaffPerformanceJob } from "@/lib/staff-performance";
 import { canAccessModule, staffCreateSchema } from "@/lib/backoffice.schemas";
 import { createWardNumbers } from "@/lib/location-utils";
 import { supabase } from "@/integrations/supabase/client";
