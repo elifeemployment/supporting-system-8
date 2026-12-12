@@ -6,7 +6,9 @@ import {
   claimJob,
   updateStaffJobStatus,
   getStaffWallet,
+  getStaffWalletTransactions,
   type StaffJob,
+  type WalletTransactionItem,
 } from "@/lib/jobs.functions";
 import type { StaffWorkStatus } from "@/lib/jobs.types";
 
@@ -22,7 +24,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -46,6 +47,9 @@ import {
   IndianRupee,
   Award,
   Check,
+  ChevronRight,
+  History,
+  ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,165 +62,155 @@ export const Route = createFileRoute("/staff/")({
       { property: "og:title", content: "Staff Dashboard | Employment Portal" },
       { property: "og:description", content: "View and claim targeted staff job opportunities." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
 });
 
-const WORK_STATUS_CONFIG: Record<
-  StaffWorkStatus,
-  { label: string; badgeClass: string; icon: string }
-> = {
-  assigned: {
-    label: "Assigned (Not Started)",
-    badgeClass: "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300",
-    icon: "🔵",
-  },
-  in_progress: {
-    label: "In Progress",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300",
-    icon: "🟡",
-  },
-  completed: {
-    label: "Completed",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300",
-    icon: "🟢",
-  },
-  unable_to_complete: {
-    label: "Unable to Complete",
-    badgeClass: "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300",
-    icon: "🔴",
-  },
-};
-
-function ClaimedJobCard({
+function StaffJobCard({
   job,
-  onCompleted,
+  onClaim,
+  isClaiming,
 }: {
   job: StaffJob;
-  onCompleted?: () => void;
+  onClaim: (id: string) => void;
+  isClaiming: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
-  const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
-  const [workStatus, setWorkStatus] = useState<StaffWorkStatus>(
-    job.work_status ?? "assigned",
-  );
-  const [remarks, setRemarks] = useState(job.remarks ?? "");
-  const [completionRemarks, setCompletionRemarks] = useState(job.remarks ?? "");
-
-  const updateStatusMutation = useMutation({
-    mutationFn: (newStatus?: StaffWorkStatus) =>
-      updateStaffJobStatus({
-        data: {
-          jobId: job.id,
-          workStatus: newStatus ?? workStatus,
-          remarks,
-        },
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["staff-jobs"] });
-      toast.success("Job status & remarks updated");
-      setStatusDialogOpen(false);
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to update work status");
-    },
-  });
-
-  const markCompletedMutation = useMutation({
-    mutationFn: () =>
-      updateStaffJobStatus({
-        data: {
-          jobId: job.id,
-          workStatus: "completed",
-          remarks: completionRemarks,
-        },
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["staff-jobs"] });
-      toast.success("Job marked as completed!");
-      setCompleteDialogOpen(false);
-      onCompleted?.();
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to mark job as completed");
-    },
-  });
-
-  const currentStatus = job.work_status ?? "assigned";
-  const statusInfo = WORK_STATUS_CONFIG[currentStatus] ?? WORK_STATUS_CONFIG.assigned;
-  const isCompleted = currentStatus === "completed";
+  const remainingSlots = Math.max(0, job.available_slots - job.current_applied_count);
 
   return (
-    <Card className={`bg-card shadow-sm ${isCompleted ? "border-emerald-300/60 dark:border-emerald-800/60" : "border-primary/40"}`}>
-      <CardHeader>
+    <Card className="flex flex-col justify-between border-border/80 shadow-sm transition-shadow hover:shadow-md">
+      <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base">{job.title}</CardTitle>
-          {isCompleted ? (
-            <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
-              <Check className="h-3 w-3" /> Completed
-            </Badge>
-          ) : (
-            <Badge className="gap-1 bg-blue-600 text-white hover:bg-blue-600">
-              <CheckCircle2 className="h-3 w-3" /> Claimed
-            </Badge>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          {job.category_names.map((cat) => (
-            <Badge key={cat} variant="secondary" className="text-xs">
-              {cat}
-            </Badge>
-          ))}
-          <Badge variant="outline" className={`text-xs font-normal ${statusInfo.badgeClass}`}>
-            {statusInfo.icon} {statusInfo.label}
+          <CardTitle className="text-base font-semibold leading-snug">{job.title}</CardTitle>
+          <Badge variant={remainingSlots > 0 ? "secondary" : "destructive"} className="shrink-0 text-xs">
+            {remainingSlots > 0 ? `${remainingSlots} slot${remainingSlots > 1 ? "s" : ""} left` : "Filled"}
           </Badge>
         </div>
-        <CardDescription className="pt-2">{job.short_description}</CardDescription>
+        <CardDescription className="line-clamp-2 text-xs text-muted-foreground">
+          {job.short_description}
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3 text-xs">
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5 shrink-0" />
-          <span>{job.location}</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <Calendar className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {job.start_date} to {job.end_date}
-          </span>
-        </div>
 
-        {/* Remarks display if present */}
-        {job.remarks && (
-          <div className="rounded-md border border-muted bg-muted/30 p-2.5">
-            <div className="flex items-center gap-1.5 font-medium text-foreground">
-              <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>Staff Remarks:</span>
-            </div>
-            <p className="mt-1 whitespace-pre-line text-muted-foreground">{job.remarks}</p>
-            {job.status_updated_at && (
-              <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground/70">
-                <Clock3 className="h-3 w-3" />
-                Updated: {new Date(job.status_updated_at).toLocaleString()}
-              </p>
-            )}
+      <CardContent className="space-y-3 pb-3 text-xs">
+        {job.category_names.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {job.category_names.map((cat, i) => (
+              <Badge key={i} variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                {cat}
+              </Badge>
+            ))}
           </div>
         )}
 
-        {/* Private Contact Details */}
-        {job.details && (
-          <div className="space-y-2.5 rounded-md border bg-muted/50 p-3">
-            <p className="font-semibold text-foreground">Detailed Instructions &amp; Contact</p>
-            <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
-              {job.details.job_explanation}
+        <div className="grid grid-cols-1 gap-1.5 text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{job.location}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span>
+              {new Date(job.start_date).toLocaleDateString()} &ndash;{" "}
+              {new Date(job.end_date).toLocaleDateString()}
+            </span>
+          </div>
+        </div>
+      </CardContent>
+
+      <CardFooter className="pt-2">
+        <Button
+          className="w-full"
+          size="sm"
+          onClick={() => onClaim(job.id)}
+          disabled={isClaiming || remainingSlots === 0}
+        >
+          {isClaiming ? (
+            <>
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              Claiming...
+            </>
+          ) : (
+            "Interested (Claim Slot)"
+          )}
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function ClaimedJobCard({
+  job,
+  onOpenStatusModal,
+}: {
+  job: StaffJob;
+  onOpenStatusModal: (job: StaffJob) => void;
+}) {
+  const isCompleted = job.work_status === "completed";
+
+  return (
+    <Card className="flex flex-col justify-between border-primary/20 bg-card/60 shadow-sm transition-shadow hover:shadow-md">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="text-base font-semibold leading-snug">{job.title}</CardTitle>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isCompleted ? (
+              <Badge variant="outline" className="border-emerald-600 bg-emerald-50 text-emerald-700 text-xs dark:bg-emerald-950/40 dark:text-emerald-400">
+                <Check className="mr-1 h-3 w-3" /> Completed
+              </Badge>
+            ) : (
+              <Badge variant="default" className="bg-emerald-600 text-xs hover:bg-emerald-700">
+                <CheckCircle2 className="mr-1 h-3 w-3" /> Claimed
+              </Badge>
+            )}
+          </div>
+        </div>
+        <CardDescription className="line-clamp-2 text-xs text-muted-foreground">
+          {job.short_description}
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="space-y-3 pb-3 text-xs">
+        {job.category_names.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {job.category_names.map((cat, i) => (
+              <Badge key={i} variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                {cat}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-1.5 text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{job.location}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span>
+              {new Date(job.start_date).toLocaleDateString()} &ndash;{" "}
+              {new Date(job.end_date).toLocaleDateString()}
+            </span>
+          </div>
+        </div>
+
+        {/* Revealed Private Details */}
+        {job.details ? (
+          <div className="rounded-md border border-primary/20 bg-primary/5 p-3 space-y-2 text-foreground">
+            <p className="font-semibold text-primary text-[11px] uppercase tracking-wider">
+              Confidential Job Details
             </p>
-            <div className="space-y-1.5 border-t pt-2">
-              <div className="flex items-center gap-2">
+            {job.details.job_explanation && (
+              <p className="text-xs text-muted-foreground whitespace-pre-wrap">
+                {job.details.job_explanation}
+              </p>
+            )}
+            <div className="pt-1 border-t border-border/50 grid grid-cols-1 gap-1 text-xs">
+              <div className="flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="font-medium">{job.details.contact_person_name}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Phone className="h-3.5 w-3.5 text-muted-foreground" />
                 <a
                   href={`tel:${job.details.contact_phone_number}`}
@@ -227,191 +221,57 @@ function ClaimedJobCard({
               </div>
             </div>
           </div>
-        )}
-
-        {/* Actions for Active Claims */}
-        {!isCompleted ? (
-          <div className="grid grid-cols-2 gap-2 pt-2">
-            {/* Mark as Completed Button & Dialog */}
-            <Dialog
-              open={completeDialogOpen}
-              onOpenChange={(open) => {
-                setCompleteDialogOpen(open);
-                if (open) setCompletionRemarks(job.remarks ?? "");
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700">
-                  <Check className="h-3.5 w-3.5" /> Mark Completed
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Mark Job as Completed</DialogTitle>
-                  <DialogDescription>
-                    Confirm that you have completed all tasks for <strong>{job.title}</strong>.
-                  </DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-3 py-2 text-sm">
-                  <div>
-                    <label className="font-medium text-xs text-muted-foreground">
-                      Completion Notes / Summary (Optional)
-                    </label>
-                    <Textarea
-                      className="mt-1"
-                      rows={4}
-                      placeholder="e.g. Work finished on time, handoff completed with client..."
-                      value={completionRemarks}
-                      onChange={(e) => setCompletionRemarks(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <DialogFooter className="gap-2 sm:gap-0">
-                  <Button variant="outline" onClick={() => setCompleteDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    className="bg-emerald-600 text-white hover:bg-emerald-700"
-                    onClick={() => markCompletedMutation.mutate()}
-                    disabled={markCompletedMutation.isPending}
-                  >
-                    {markCompletedMutation.isPending ? (
-                      <>
-                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      "Confirm Completed"
-                    )}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-
-            {/* Update Status & Remarks Dialog */}
-            <Dialog
-              open={statusDialogOpen}
-              onOpenChange={(open) => {
-                setStatusDialogOpen(open);
-                if (open) {
-                  setWorkStatus(job.work_status ?? "assigned");
-                  setRemarks(job.remarks ?? "");
-                }
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  Update Status
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Update Work Status</DialogTitle>
-                  <DialogDescription>{job.title}</DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-4 py-2 text-sm">
-                  <div>
-                    <label className="font-medium">Current Status</label>
-                    <Select
-                      value={workStatus}
-                      onValueChange={(val) => setWorkStatus(val as StaffWorkStatus)}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Select work status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="assigned">🔵 Assigned (Not Started)</SelectItem>
-                        <SelectItem value="in_progress">🟡 In Progress</SelectItem>
-                        <SelectItem value="completed">🟢 Completed</SelectItem>
-                        <SelectItem value="unable_to_complete">🔴 Unable to Complete</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <label className="font-medium">Progress Notes / Remarks</label>
-                    <Textarea
-                      className="mt-1"
-                      rows={4}
-                      placeholder="Enter your field notes or remarks..."
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                    />
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Visible to administrators in the job applicant report.
-                    </p>
-                  </div>
-                </div>
-
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={() => updateStatusMutation.mutate()}
-                    disabled={updateStatusMutation.isPending}
-                  >
-                    {updateStatusMutation.isPending ? "Saving..." : "Save Updates"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
         ) : (
-          /* For completed jobs, allow editing remarks if needed */
-          <div className="pt-2">
-            <Dialog
-              open={statusDialogOpen}
-              onOpenChange={(open) => {
-                setStatusDialogOpen(open);
-                if (open) {
-                  setWorkStatus(job.work_status ?? "completed");
-                  setRemarks(job.remarks ?? "");
-                }
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full">
-                  Edit Completion Notes
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Edit Completion Notes</DialogTitle>
-                  <DialogDescription>{job.title}</DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-4 py-2 text-sm">
-                  <div>
-                    <label className="font-medium">Notes &amp; Remarks</label>
-                    <Textarea
-                      className="mt-1"
-                      rows={4}
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={() => updateStatusMutation.mutate()}
-                    disabled={updateStatusMutation.isPending}
-                  >
-                    {updateStatusMutation.isPending ? "Saving..." : "Save Notes"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+          <div className="rounded-md border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+            Loading contact details...
           </div>
         )}
+
+        {/* Work Status & Notes */}
+        <div className="rounded-md border border-border/60 bg-muted/20 p-2.5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Work Status:</span>
+            <Badge variant="secondary" className="capitalize text-[11px]">
+              {job.work_status ? job.work_status.replace("_", " ") : "Assigned"}
+            </Badge>
+          </div>
+          {job.remarks && (
+            <div className="text-[11px] text-muted-foreground">
+              <span className="font-medium text-foreground">Notes:</span> {job.remarks}
+            </div>
+          )}
+          {job.status_updated_at && (
+            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <Clock3 className="h-3 w-3" />
+              Updated {new Date(job.status_updated_at).toLocaleDateString()}
+            </div>
+          )}
+        </div>
       </CardContent>
+
+      <CardFooter className="pt-2">
+        {isCompleted ? (
+          <Button
+            variant="outline"
+            className="w-full text-xs"
+            size="sm"
+            onClick={() => onOpenStatusModal(job)}
+          >
+            <FileText className="mr-1.5 h-3.5 w-3.5" />
+            View / Edit Notes
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            className="w-full text-xs border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/30"
+            size="sm"
+            onClick={() => onOpenStatusModal(job)}
+          >
+            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+            Update Status / Mark Completed
+          </Button>
+        )}
+      </CardFooter>
     </Card>
   );
 }
@@ -419,10 +279,18 @@ function ClaimedJobCard({
 function StaffDashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"available" | "claimed" | "completed">("available");
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [activeTab, setActiveTab] = useState<"available" | "claimed" | "completed">("available");
 
-  // Authenticate staff session
+  // Status modal state
+  const [selectedJob, setSelectedJob] = useState<StaffJob | null>(null);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [newStatus, setNewStatus] = useState<StaffWorkStatus>("assigned");
+  const [remarks, setRemarks] = useState("");
+
+  // Wallet history dialog state
+  const [walletModalType, setWalletModalType] = useState<"cash" | "points" | null>(null);
+
   useEffect(() => {
     async function checkAuth() {
       const {
@@ -432,20 +300,6 @@ function StaffDashboardPage() {
         navigate({ to: "/staff/login" });
         return;
       }
-
-      const { data: roleData } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", session.user.id)
-        .eq("role", "staff")
-        .maybeSingle();
-
-      if (!roleData) {
-        await supabase.auth.signOut();
-        navigate({ to: "/staff/login" });
-        return;
-      }
-
       setCheckingAuth(false);
     }
     checkAuth();
@@ -468,6 +322,15 @@ function StaffDashboardPage() {
     queryFn: () => getStaffWallet(),
     enabled: !checkingAuth,
     staleTime: 30_000,
+  });
+
+  const {
+    data: transactions = [],
+    isLoading: loadingTransactions,
+  } = useQuery<WalletTransactionItem[]>({
+    queryKey: ["staff-wallet-transactions"],
+    queryFn: () => getStaffWalletTransactions(),
+    enabled: !checkingAuth && walletModalType !== null,
   });
 
   const claimMutation = useMutation({
@@ -495,6 +358,37 @@ function StaffDashboardPage() {
     },
   });
 
+  const updateStatusMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedJob) throw new Error("No job selected.");
+      return updateStaffJobStatus({
+        data: {
+          job_id: selectedJob.id,
+          work_status: newStatus,
+          remarks: remarks.trim() ? remarks.trim() : null,
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Job status updated successfully.");
+      queryClient.invalidateQueries({ queryKey: ["staff-jobs"] });
+      setStatusDialogOpen(false);
+      if (newStatus === "completed") {
+        setActiveTab("completed");
+      }
+    },
+    onError: (err: any) => {
+      toast.error(err.message || "Failed to update job status.");
+    },
+  });
+
+  function handleOpenStatusModal(job: StaffJob) {
+    setSelectedJob(job);
+    setNewStatus((job.work_status as StaffWorkStatus) ?? "assigned");
+    setRemarks(job.remarks ?? "");
+    setStatusDialogOpen(true);
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     navigate({ to: "/staff/login" });
@@ -512,6 +406,8 @@ function StaffDashboardPage() {
   const availableJobs = jobs.filter((j) => !j.is_claimed && j.status === "open");
   const activeClaimedJobs = jobs.filter((j) => j.is_claimed && j.work_status !== "completed");
   const completedJobs = jobs.filter((j) => j.is_claimed && j.work_status === "completed");
+
+  const filteredTransactions = transactions.filter((t) => t.wallet_type === walletModalType);
 
   return (
     <div className="min-h-screen bg-background">
@@ -546,12 +442,22 @@ function StaffDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6">
+        {/* Clickable Wallets Grid */}
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Card className="border-border/80 bg-gradient-to-br from-card to-muted/20 shadow-sm">
+          {/* Cash Wallet Card */}
+          <Card
+            onClick={() => setWalletModalType("cash")}
+            className="group relative cursor-pointer border-border/80 bg-gradient-to-br from-card to-muted/20 shadow-sm transition-all hover:border-emerald-500/50 hover:shadow-md"
+          >
             <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Cash Wallet
-              </CardDescription>
+              <div className="flex items-center justify-between">
+                <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Cash Wallet
+                </CardDescription>
+                <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 opacity-80 group-hover:opacity-100">
+                  <History className="h-3 w-3" /> View History <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
               <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
                 ₹{wallet?.cash_balance?.toLocaleString("en-IN", { minimumFractionDigits: 2 }) ?? "0.00"}
               </CardTitle>
@@ -561,11 +467,20 @@ function StaffDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-border/80 bg-gradient-to-br from-card to-muted/20 shadow-sm">
+          {/* Point Wallet Card */}
+          <Card
+            onClick={() => setWalletModalType("points")}
+            className="group relative cursor-pointer border-border/80 bg-gradient-to-br from-card to-muted/20 shadow-sm transition-all hover:border-amber-500/50 hover:shadow-md"
+          >
             <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                <Award className="h-3.5 w-3.5 text-amber-500" /> Point Wallet
-              </CardDescription>
+              <div className="flex items-center justify-between">
+                <CardDescription className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <Award className="h-3.5 w-3.5 text-amber-500" /> Point Wallet
+                </CardDescription>
+                <span className="flex items-center gap-1 text-[11px] font-medium text-amber-600 opacity-80 group-hover:opacity-100">
+                  <History className="h-3 w-3" /> View History <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
               <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
                 {wallet?.point_balance ?? 0} <span className="text-sm font-normal text-muted-foreground">Points</span>
               </CardTitle>
@@ -576,6 +491,7 @@ function StaffDashboardPage() {
           </Card>
         </div>
 
+        {/* Jobs Tabs */}
         <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "available" | "claimed" | "completed")}>
           <TabsList className="grid w-full grid-cols-3 sm:w-[480px]">
             <TabsTrigger value="available">
@@ -589,112 +505,236 @@ function StaffDashboardPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Available Jobs Tab */}
-          <TabsContent value="available" className="space-y-4 pt-4">
+          {/* TAB 1: AVAILABLE JOBS */}
+          <TabsContent value="available" className="mt-4">
             {isLoading ? (
               <div className="flex h-48 items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <Loader2 className="mr-2 h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">Loading available jobs...</span>
               </div>
             ) : availableJobs.length === 0 ? (
-              <div className="rounded-lg border bg-card py-12 text-center text-muted-foreground">
-                <p className="font-medium">No available jobs matching your category and ward right now.</p>
-                <p className="mt-1 text-xs">Check back later or click Refresh above.</p>
+              <div className="rounded-lg border border-dashed p-8 text-center">
+                <p className="text-sm font-medium text-muted-foreground">No available jobs at the moment</p>
+                <p className="mt-1 text-xs text-muted-foreground/80">
+                  Check back later or contact your supervisor to update your location and categories.
+                </p>
               </div>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {availableJobs.map((job) => {
-                  const remaining = Math.max(0, job.available_slots - job.current_applied_count);
-                  return (
-                    <Card key={job.id} className="bg-card shadow-sm">
-                      <CardHeader>
-                        <div className="flex items-start justify-between gap-2">
-                          <CardTitle className="text-base">{job.title}</CardTitle>
-                          <Badge variant="secondary" className="text-xs">
-                            {remaining} {remaining === 1 ? "slot" : "slots"} left
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {job.category_names.map((cat) => (
-                            <Badge key={cat} variant="outline" className="text-xs">
-                              {cat}
-                            </Badge>
-                          ))}
-                        </div>
-                        <CardDescription className="pt-2">{job.short_description}</CardDescription>
-                      </CardHeader>
-                      <CardContent className="space-y-2 text-xs">
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" />
-                          <span>{job.location}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                          <Calendar className="h-3.5 w-3.5 shrink-0" />
-                          <span>
-                            {job.start_date} to {job.end_date}
-                          </span>
-                        </div>
-                      </CardContent>
-                      <CardFooter className="pt-0">
-                        <Button
-                          className="w-full"
-                          size="sm"
-                          onClick={() => claimMutation.mutate(job.id)}
-                          disabled={claimMutation.isPending}
-                        >
-                          {claimMutation.isPending ? (
-                            <>
-                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                              Claiming...
-                            </>
-                          ) : (
-                            "Claim Job Slot"
-                          )}
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </TabsContent>
-
-          {/* Active Claimed Jobs Tab */}
-          <TabsContent value="claimed" className="space-y-4 pt-4">
-            {activeClaimedJobs.length === 0 ? (
-              <div className="rounded-lg border bg-card py-12 text-center text-muted-foreground">
-                <p className="font-medium">You have no active claimed jobs.</p>
-                <p className="mt-1 text-xs">Switch to the "Available" tab to claim a new position, or check "Completed" for past assignments.</p>
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {activeClaimedJobs.map((job) => (
-                  <ClaimedJobCard
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {availableJobs.map((job) => (
+                  <StaffJobCard
                     key={job.id}
                     job={job}
-                    onCompleted={() => setActiveTab("completed")}
+                    onClaim={(id) => claimMutation.mutate(id)}
+                    isClaiming={claimMutation.isPending && claimMutation.variables === job.id}
                   />
                 ))}
               </div>
             )}
           </TabsContent>
 
-          {/* Completed Jobs Tab */}
-          <TabsContent value="completed" className="space-y-4 pt-4">
-            {completedJobs.length === 0 ? (
-              <div className="rounded-lg border bg-card py-12 text-center text-muted-foreground">
-                <p className="font-medium">No completed jobs yet.</p>
-                <p className="mt-1 text-xs">When you mark a claimed job as completed, it will appear here.</p>
+          {/* TAB 2: CLAIMED ACTIVE JOBS */}
+          <TabsContent value="claimed" className="mt-4">
+            {isLoading ? (
+              <div className="flex h-48 items-center justify-center">
+                <Loader2 className="mr-2 h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">Loading claimed jobs...</span>
+              </div>
+            ) : activeClaimedJobs.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-8 text-center">
+                <p className="text-sm font-medium text-muted-foreground">No active claimed jobs</p>
+                <p className="mt-1 text-xs text-muted-foreground/80">
+                  Switch to the "Available" tab to browse and claim opportunities matching your profile.
+                </p>
               </div>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {activeClaimedJobs.map((job) => (
+                  <ClaimedJobCard
+                    key={job.id}
+                    job={job}
+                    onOpenStatusModal={handleOpenStatusModal}
+                  />
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* TAB 3: COMPLETED JOBS */}
+          <TabsContent value="completed" className="mt-4">
+            {isLoading ? (
+              <div className="flex h-48 items-center justify-center">
+                <Loader2 className="mr-2 h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">Loading completed jobs...</span>
+              </div>
+            ) : completedJobs.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-8 text-center">
+                <p className="text-sm font-medium text-muted-foreground">No completed jobs yet</p>
+                <p className="mt-1 text-xs text-muted-foreground/80">
+                  When you finish your tasks on claimed jobs, mark them as completed to move them here.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {completedJobs.map((job) => (
-                  <ClaimedJobCard key={job.id} job={job} />
+                  <ClaimedJobCard
+                    key={job.id}
+                    job={job}
+                    onOpenStatusModal={handleOpenStatusModal}
+                  />
                 ))}
               </div>
             )}
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Status Update / Completion Dialog */}
+      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Update Work Status</DialogTitle>
+            <DialogDescription className="text-xs">
+              {selectedJob?.title} &ndash; Keep your supervisor informed about task progress.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">Status</label>
+              <Select
+                value={newStatus}
+                onValueChange={(val) => setNewStatus(val as StaffWorkStatus)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="assigned">Assigned / In Progress</SelectItem>
+                  <SelectItem value="completed">Completed (Finished Work)</SelectItem>
+                  <SelectItem value="cancelled">Cancelled / Unable to Complete</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-foreground">
+                Remarks / Completion Notes (Optional)
+              </label>
+              <Textarea
+                placeholder="Add any notes, findings, or proof of task completion..."
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                rows={3}
+                className="text-xs"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => updateStatusMutation.mutate()}
+              disabled={updateStatusMutation.isPending}
+            >
+              {updateStatusMutation.isPending ? "Saving..." : "Save Updates"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Wallet Transaction History Dialog */}
+      <Dialog open={walletModalType !== null} onOpenChange={(open) => !open && setWalletModalType(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              {walletModalType === "cash" ? (
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50">
+                  <IndianRupee className="h-4 w-4" />
+                </div>
+              ) : (
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950/50">
+                  <Award className="h-4 w-4" />
+                </div>
+              )}
+              <div>
+                <DialogTitle>
+                  {walletModalType === "cash" ? "Cash Wallet History" : "Point Wallet History"}
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  {walletModalType === "cash"
+                    ? "Direct earnings credited upon task completion."
+                    : "Points credited upon task performance evaluation."}
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {/* Current balance header badge */}
+          <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3 text-xs">
+            <span className="text-muted-foreground">Current Balance:</span>
+            <span className="text-base font-bold text-foreground">
+              {walletModalType === "cash"
+                ? `₹${wallet?.cash_balance?.toLocaleString("en-IN", { minimumFractionDigits: 2 }) ?? "0.00"}`
+                : `${wallet?.point_balance ?? 0} Points`}
+            </span>
+          </div>
+
+          <div className="max-h-80 overflow-y-auto space-y-2 py-1">
+            {loadingTransactions ? (
+              <div className="flex h-32 items-center justify-center">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">Loading history...</span>
+              </div>
+            ) : filteredTransactions.length === 0 ? (
+              <div className="rounded-md border border-dashed p-6 text-center">
+                <p className="text-xs font-medium text-muted-foreground">No transactions recorded yet</p>
+                <p className="mt-1 text-[11px] text-muted-foreground/70">
+                  Earnings and rewards appear here once an administrator approves your completed tasks.
+                </p>
+              </div>
+            ) : (
+              filteredTransactions.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between rounded-md border p-2.5 transition-colors hover:bg-muted/40"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-medium text-foreground">{tx.job_title}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {new Date(tx.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs font-semibold">
+                    <ArrowUpRight className="h-3 w-3 text-emerald-600" />
+                    {tx.wallet_type === "cash" ? (
+                      <span className="text-emerald-600">
+                        +₹{tx.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    ) : (
+                      <span className="text-amber-600">+{tx.amount} Points</span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setWalletModalType(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
