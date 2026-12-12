@@ -745,12 +745,14 @@ function StaffDashboardPage() {
                     ) : (
                       <span className="text-amber-600">+{tx.amount} Points</span>
                     )}
-                  </div>
+                                   </div>
                 </div>
               ))
-
+            )}
+          </div>
 
           <DialogFooter>
+
             <Button variant="outline" size="sm" onClick={() => setWalletModalType(null)}>
               Close
             </Button>
