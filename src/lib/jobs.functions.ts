@@ -81,6 +81,40 @@ creator: {
     approved_points_amount: number | null;
   }[];
 };
+export type WalletTransactionItem = {
+  id: string;
+  wallet_type: "cash" | "points";
+  amount: number;
+  created_at: string;
+  job_title: string;
+};
+
+export const getStaffWalletTransactions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("wallet_transactions")
+      .select(`
+        id,
+        wallet_type,
+        amount,
+        created_at,
+        jobs:job_id (title)
+      `)
+      .eq("staff_id", context.userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error(error.message);
+
+    return (data ?? []).map((tx) => ({
+      id: tx.id,
+      wallet_type: tx.wallet_type as "cash" | "points",
+      amount: Number(tx.amount),
+      created_at: tx.created_at,
+      job_title: (tx.jobs as { title: string } | null)?.title ?? "Job Reward",
+    }));
+  });
+
 
 export type StaffJob = Omit<AdminJob, "applicants"> & {
   is_claimed: boolean;
