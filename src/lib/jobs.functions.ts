@@ -116,6 +116,7 @@ export const getStaffWalletTransactions = createServerFn({ method: "GET" })
   });
 
 
+
 export type StaffJob = Omit<AdminJob, "applicants"> & {
   is_claimed: boolean;
   application_id?: string;
