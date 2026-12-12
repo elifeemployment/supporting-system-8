@@ -285,6 +285,19 @@ function StaffDashboardPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [activeTab, setActiveTab] = useState<"available" | "claimed" | "completed">("available");
 
+  // Job detail dialog state (opened from wallet transaction or card)
+  const [viewingJob, setViewingJob] = useState<StaffJob | null>(null);
+
+  function handleViewJobDetails(jobId: string) {
+    const job = jobs.find((j) => j.id === jobId);
+    if (job) {
+      setViewingJob(job);
+    } else {
+      toast.info("Job details not found in current list.");
+    }
+  }
+
+  
   // Status modal state
   const [selectedJob, setSelectedJob] = useState<StaffJob | null>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
