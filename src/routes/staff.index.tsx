@@ -289,14 +289,20 @@ function StaffDashboardPage() {
   // Job detail dialog state (opened from wallet transaction or card)
   const [viewingJob, setViewingJob] = useState<StaffJob | null>(null);
 
-  function handleViewJobDetails(jobId: string) {
+   function handleViewJobDetails(jobId: string) {
+    // 1. Close the wallet modal first so the screen is clear
+    setWalletModalType(null);
+
+    // 2. Find and open the job details modal
     const job = jobs.find((j) => j.id === jobId);
     if (job) {
-      setViewingJob(job);
+      // Small timeout allows the first dialog to close smoothly before opening the second
+      setTimeout(() => setViewingJob(job), 100);
     } else {
-      toast.info("Job details not found in current list.");
+      toast.info("Job details not found in the current list.");
     }
   }
+
 
   
   // Status modal state
