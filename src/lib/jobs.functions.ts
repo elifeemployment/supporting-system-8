@@ -264,13 +264,13 @@ export const listAdminJobs = createServerFn({ method: "GET" })
               reward_approved_at: application.reward_approved_at ?? null,
               approved_cash_amount: application.approved_cash_amount ?? null,
               approved_points_amount: application.approved_points_amount ?? null,
-            };
-          }),
+                     }),
       };
     });
-
+  });
 
 export const approveStaffReward = createServerFn({ method: "POST" })
+
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { application_id: string; approved_cash_amount?: number | null }) => input)
   .handler(async ({ data, context }) => {
