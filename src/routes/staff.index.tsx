@@ -710,13 +710,22 @@ function StaffDashboardPage() {
                 </p>
               </div>
             ) : (
-              filteredTransactions.map((tx) => (
+                            filteredTransactions.map((tx) => (
                 <div
                   key={tx.id}
-                  className="flex items-center justify-between rounded-md border p-2.5 transition-colors hover:bg-muted/40"
+                  onClick={() => handleViewJobDetails(tx.job_id)}
+                  className="group flex cursor-pointer items-center justify-between rounded-md border p-2.5 transition-all hover:border-primary/40 hover:bg-muted/50"
+                  title="Click to view full job details"
                 >
                   <div className="space-y-0.5">
-                    <p className="text-xs font-medium text-foreground">{tx.job_title}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-medium text-foreground group-hover:text-primary transition-colors">
+                        {tx.job_title}
+                      </p>
+                      <span className="text-[10px] text-muted-foreground opacity-60 group-hover:opacity-100 flex items-center">
+                        View Job <ChevronRight className="h-2.5 w-2.5 ml-0.5" />
+                      </span>
+                    </div>
                     <p className="text-[10px] text-muted-foreground">
                       {new Date(tx.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
@@ -739,8 +748,7 @@ function StaffDashboardPage() {
                   </div>
                 </div>
               ))
-            )}
-          </div>
+
 
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setWalletModalType(null)}>
