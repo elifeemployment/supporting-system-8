@@ -235,17 +235,13 @@ export const listAdminJobs = createServerFn({ method: "GET" })
         category_names: (assignmentsResult.data ?? [])
           .filter((assignment) => assignment.job_id === job.id)
           .map((assignment) => categoryNameById.get(assignment.category_id) ?? "Job category"),
-        cash_reward_amount: job.cash_reward_amount,
+               cash_reward_amount: job.cash_reward_amount,
         cash_reward_variable: Boolean(job.cash_reward_variable),
         points_reward: job.points_reward ?? 0,
-        creator: creatorProfile
-          ? {
-              full_name: creatorProfile.full_name,
-              mobile_number: creatorProfile.mobile_number,
-            }
-          : null,
+        creator: null, // Add this line
         details: details
           ? {
+
               job_explanation: details.job_explanation,
               contact_person_name: details.contact_person_name,
               contact_phone_number: details.contact_phone_number,
