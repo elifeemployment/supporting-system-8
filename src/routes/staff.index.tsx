@@ -66,6 +66,20 @@ export const Route = createFileRoute("/staff/")({
   }),
 });
 
+  function handleViewJobDetails(jobId: string) {
+    setWalletModalType(null); // Close the wallet history dialog
+    setActiveTab("completed"); // Switch to completed jobs tab
+    setTimeout(() => {
+      const el = document.getElementById(`job-${jobId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("ring-2", "ring-primary");
+        setTimeout(() => el.classList.remove("ring-2", "ring-primary"), 2500);
+      }
+    }, 150);
+  }
+
+
 function StaffJobCard({
   job,
   onClaim,
