@@ -676,21 +676,83 @@ export const listStaffDirectory = createServerFn({ method: "GET" })
     if (memberError) throw new Error("Could not load the staff directory.");
     if (!members?.length) return [];
 
-    const userIds = members.map((member) => member.user_id);
-    const { data: profiles, error: profileError } = await context.supabase
-      .from("profiles")
-      .select("user_id, full_name, mobile_number, date_of_birth")
-      .in("user_id", userIds);
+     const userIds = members.map((member) => member.user_id);
+    const [{ data: profiles, error: profileError }, { data: applications, error: appError }] = await Promise.all([
+      context.supabase
+        .from("profiles")
+        .select("user_id, full_name, mobile_number, date_of_birth")
+        .in("user_id", userIds),
+      context.supabase
+        .from("job_applications")
+        .select(`
+          id,
+          job_id,
+          staff_id,
+          status,
+          work_status,
+          staff_remarks,
+          status_updated_at,
+          approved_cash_amount,
+          approved_points_amount,
+          created_at,
+          jobs (
+            id,
+            title,
+            status,
+            start_date,
+            end_date
+          )
+        `)
+        .in("staff_id", userIds)
+        .order("created_at", { ascending: false }),
+    ]);
+
     if (profileError) throw new Error("Could not load staff profiles.");
     const profileById = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]));
 
+    const appsByStaffId = new Map<string, any[]>();
+    for (const app of applications ?? []) {
+      const list = appsByStaffId.get(app.staff_id) ?? [];
+      list.push(app);
+      appsByStaffId.set(app.staff_id, list);
+    }
+
     return members.map((member) => {
       const profile = profileById.get(member.user_id);
+      const staffApps = appsByStaffId.get(member.user_id) ?? [];
+      const totalClaimed = staffApps.length;
+      const completedCount = staffApps.filter((a) => a.work_status === "completed").length;
+      const inProgressCount = staffApps.filter((a) => a.work_status === "in_progress" || a.work_status === "assigned").length;
+      const completionRate = totalClaimed > 0 ? Math.round((completedCount / totalClaimed) * 100) : 0;
+      const totalCashEarned = staffApps.reduce((acc, a) => acc + (Number(a.approved_cash_amount) || 0), 0);
+      const totalPointsEarned = staffApps.reduce((acc, a) => acc + (Number(a.approved_points_amount) || 0), 0);
+
       return {
         ...member,
         full_name: profile?.full_name ?? "Unnamed staff member",
         mobile_number: profile?.mobile_number ?? "",
         date_of_birth: profile?.date_of_birth ?? null,
+        performance: {
+          totalClaimed,
+          completedCount,
+          inProgressCount,
+          completionRate,
+          totalCashEarned,
+          totalPointsEarned,
+          recentJobs: staffApps.map((a) => ({
+            id: a.id,
+            job_id: a.job_id,
+            job_title: (a.jobs as any)?.title ?? "Untitled Job",
+            start_date: (a.jobs as any)?.start_date ?? null,
+            end_date: (a.jobs as any)?.end_date ?? null,
+            work_status: a.work_status ?? "assigned",
+            staff_remarks: a.staff_remarks ?? null,
+            status_updated_at: a.status_updated_at ?? null,
+            approved_cash_amount: a.approved_cash_amount ? Number(a.approved_cash_amount) : 0,
+            approved_points_amount: a.approved_points_amount ? Number(a.approved_points_amount) : 0,
+            applied_at: a.created_at,
+          })),
+        },
       };
     });
-  });
+
