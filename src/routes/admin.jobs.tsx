@@ -243,18 +243,17 @@ function JobRow({
       className="cursor-pointer transition-colors hover:bg-muted/50"
       onClick={() => onSelect(job)}
     >
-      <TableCell className="min-w-52">
-        <p className="font-medium text-foreground hover:underline">{job.title}</p>
-        <p className="mt-1 max-w-xs truncate text-sm text-muted-foreground">
-          {job.short_description}
-        </p>
-      </TableCell>
-      <TableCell className="min-w-48">
-        <p className="font-medium text-xs">{job.location}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {job.start_date} – {job.end_date}
-        </p>
-      </TableCell>
+     <TableCell className="min-w-52">
+  <p className="font-medium text-foreground hover:underline">{job.title}</p>
+  <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+    <User className="size-3 shrink-0" />
+    <span>By {job.creator?.full_name ?? "System Admin"}</span>
+  </div>
+  <p className="mt-1 max-w-xs truncate text-xs text-muted-foreground">
+    {job.short_description}
+  </p>
+</TableCell>
+
       <TableCell className="min-w-36">
         <div className="flex flex-wrap gap-1">
           {job.category_names.map((name, index) => (
