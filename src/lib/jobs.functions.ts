@@ -107,7 +107,15 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     const panchayathIds = [
       ...new Set(jobs.map((job) => job.panchayath_id).filter((id): id is string => id !== null)),
     ];
+const creatorIds = [...new Set(jobs.map((j) => j.created_by).filter((id): id is string => Boolean(id)))];
+const allProfileIds = [...new Set([...staffIds, ...creatorIds])];
 
+const [categoriesResult, profilesResult] = await Promise.all([
+  categoryIds.length ? db.from("job_categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [], error: null }),
+  allProfileIds.length ? db.from("profiles").select("user_id, full_name, mobile_number").in("user_id", allProfileIds) : Promise.resolve({ data: [], error: null }),
+]);
+
+    
     const [detailsResult, assignmentsResult, applicationsResult, panchayathsResult, wardsResult] =
       await Promise.all([
         db.from("job_private_details").select("*").in("job_id", jobIds),
