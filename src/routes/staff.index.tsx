@@ -151,7 +151,8 @@ function ClaimedJobCard({
   const isCompleted = job.work_status === "completed";
 
   return (
-    <Card className="flex flex-col justify-between border-primary/20 bg-card/60 shadow-sm transition-shadow hover:shadow-md">
+    <Card id={`job-${job.id}`} className="flex flex-col justify-between border-primary/20 bg-card/60 shadow-sm transition-shadow hover:shadow-md">
+
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-base font-semibold leading-snug">{job.title}</CardTitle>
