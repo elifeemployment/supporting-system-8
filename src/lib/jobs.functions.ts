@@ -175,6 +175,20 @@ export const listAdminJobs = createServerFn({ method: "GET" })
       const panchayathName = job.panchayath_id
         ? (panchayathById.get(job.panchayath_id) ?? "Panchayath")
         : "All Panchayaths";
+            const creatorProfile = job.created_by ? profileById.get(job.created_by) : null;
+
+      return {
+        id: job.id,
+        title: job.title,
+        short_description: job.short_description,
+        creator: creatorProfile
+          ? {
+              full_name: creatorProfile.full_name,
+              mobile_number: creatorProfile.mobile_number,
+            }
+          : null,
+        // ... rest of the fields unchanged
+
       const wardName = job.ward_id
         ? `Ward ${ward?.ward_number ?? "—"}${ward?.ward_name ? ` · ${ward.ward_name}` : ""}`
         : "All Wards";
