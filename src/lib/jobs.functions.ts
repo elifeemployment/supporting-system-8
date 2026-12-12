@@ -57,6 +57,11 @@ export type AdminJob = {
   cash_reward_amount: number | null;
   cash_reward_variable: boolean;
   points_reward: number;
+creator: {
+    full_name: string;
+    mobile_number: string | null;
+  } | null;
+  
   details: {
     job_explanation: string;
     contact_person_name: string;
@@ -102,20 +107,12 @@ export const listAdminJobs = createServerFn({ method: "GET" })
     if (jobsError) throw new Error("Could not load jobs.");
     if (!jobs?.length) return [];
 
-    const jobIds = jobs.map((job) => job.id);
+       const jobIds = jobs.map((job) => job.id);
     const wardIds = [...new Set(jobs.map((job) => job.ward_id).filter((id): id is string => id !== null))];
     const panchayathIds = [
       ...new Set(jobs.map((job) => job.panchayath_id).filter((id): id is string => id !== null)),
     ];
-const creatorIds = [...new Set(jobs.map((j) => j.created_by).filter((id): id is string => Boolean(id)))];
-const allProfileIds = [...new Set([...staffIds, ...creatorIds])];
 
-const [categoriesResult, profilesResult] = await Promise.all([
-  categoryIds.length ? db.from("job_categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [], error: null }),
-  allProfileIds.length ? db.from("profiles").select("user_id, full_name, mobile_number").in("user_id", allProfileIds) : Promise.resolve({ data: [], error: null }),
-]);
-
-    
     const [detailsResult, assignmentsResult, applicationsResult, panchayathsResult, wardsResult] =
       await Promise.all([
         db.from("job_private_details").select("*").in("job_id", jobIds),
@@ -132,6 +129,7 @@ const [categoriesResult, profilesResult] = await Promise.all([
           ? db.from("wards").select("id, panchayath_id, ward_number, ward_name").in("id", wardIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
+
     if (
       detailsResult.error ||
       assignmentsResult.error ||
@@ -144,14 +142,18 @@ const [categoriesResult, profilesResult] = await Promise.all([
 
     const categoryIds = [...new Set((assignmentsResult.data ?? []).map((row) => row.category_id))];
     const staffIds = [...new Set((applicationsResult.data ?? []).map((row) => row.staff_id))];
+    const creatorIds = [...new Set(jobs.map((j) => j.created_by).filter((id): id is string => Boolean(id)))];
+    const allProfileIds = [...new Set([...staffIds, ...creatorIds])];
+
     const [categoriesResult, profilesResult] = await Promise.all([
       categoryIds.length
         ? db.from("job_categories").select("id, name").in("id", categoryIds)
         : Promise.resolve({ data: [], error: null }),
-      staffIds.length
-        ? db.from("profiles").select("user_id, full_name, mobile_number").in("user_id", staffIds)
+      allProfileIds.length
+        ? db.from("profiles").select("user_id, full_name, mobile_number").in("user_id", allProfileIds)
         : Promise.resolve({ data: [], error: null }),
     ]);
+
     if (categoriesResult.error || profilesResult.error) {
       throw new Error("Could not load job applicants and categories.");
     }
