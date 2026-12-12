@@ -83,6 +83,7 @@ creator: {
 };
 export type WalletTransactionItem = {
   id: string;
+  job_id: string;
   wallet_type: "cash" | "points";
   amount: number;
   created_at: string;
@@ -96,6 +97,7 @@ export const getStaffWalletTransactions = createServerFn({ method: "GET" })
       .from("wallet_transactions")
       .select(`
         id,
+        job_id,
         wallet_type,
         amount,
         created_at,
@@ -108,6 +110,7 @@ export const getStaffWalletTransactions = createServerFn({ method: "GET" })
 
     return (data ?? []).map((tx) => ({
       id: tx.id,
+      job_id: tx.job_id,
       wallet_type: tx.wallet_type as "cash" | "points",
       amount: Number(tx.amount),
       created_at: tx.created_at,
